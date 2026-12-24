@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đuổi Hình Bắt Chữ</title>
+<meta name="claude:search" content="Trò chơi đố chữ tiếng Việt Đuổi hình bắt chữ: xem hình vẽ ghép ý rồi bấm chữ cái để đoán. Có các chủ đề ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim và từ ngữ. Mỗi lượt 10 câu ngẫu nhiên, có gợi ý, bỏ qua và tính điểm.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root { --bg1:#ffb347; --bg2:#ff6f61; --ink:#2b2140; --card:#fffdf6; --accent:#6c4ad6; --ok:#1f8f4e; --bad:#d63a3a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink);
+         background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed; display:flex; justify-content:center; align-items:flex-start;
+         padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  main { width:100%; max-width:560px; background:var(--card); border:3px solid var(--ink); border-radius:22px; padding:14px; box-shadow:0 8px 0 #0003; }
+  h1 { margin:0 0 8px; text-align:center; font-size:26px; letter-spacing:.5px; color:var(--accent); }
+  .bar { display:flex; justify-content:space-between; gap:8px; font-weight:800; font-size:14px; margin-bottom:8px; }
+  .chip { border:2px solid var(--ink); border-radius:999px; padding:3px 12px; background:#fff; white-space:nowrap; }
+  #pic { border:3px solid var(--ink); border-radius:16px; overflow:hidden; background:#eaf6ff; }
+  #pic svg { display:block; width:100%; height:auto; font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; user-select:none; }
+  #kind { text-align:center; margin:8px 0; font-size:14px; font-weight:700; opacity:.75; }
+  #slots { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 16px; min-height:44px; }
+  .word { display:flex; gap:4px; }
+  .slot { width:34px; height:40px; border:2px solid var(--ink); border-radius:8px; background:#fff; font-family:inherit; font-weight:900; font-size:20px; line-height:1; color:var(--ink); padding:0; cursor:pointer; }
+  .slot.locked { background:#ffe9a8; }
+  #slots.right .slot { background:#c9f2d6; border-color:var(--ok); }
+  #slots.wrong { animation:shake .35s; }
+  #slots.wrong .slot { border-color:var(--bad); }
+  @keyframes shake { 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+  #msg { min-height:22px; text-align:center; font-weight:800; margin:8px 0 4px; }
+  #tiles { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+  .tile { width:42px; height:44px; border:2px solid var(--ink); border-bottom-width:5px; border-radius:10px; background:#d9ceff; font-family:inherit; font-weight:900; font-size:20px; line-height:1; color:var(--ink); padding:0; cursor:pointer; }
+  .tile:disabled { visibility:hidden; }
+  .actions { display:flex; gap:8px; margin-top:12px; }
+  .actions button, .big { flex:1; font-family:inherit; font-weight:800; font-size:15px; color:var(--ink); border:3px solid var(--ink); border-radius:12px; padding:10px 6px; background:#ffe08a; cursor:pointer; }
+  .actions button:disabled { opacity:.45; cursor:default; }
+  .big { display:block; width:100%; background:#8ee6a8; margin-top:10px; font-size:18px; }
+  #answer { text-align:center; margin-top:8px; }
+  #answer b { display:block; font-size:22px; color:var(--ok); }
+  #answer p { margin:4px 0 0; font-size:14px; }
+  #home p { text-align:center; margin:4px 0 12px; font-weight:600; }
+  #cats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cat { font-family:inherit; color:var(--ink); border:3px solid var(--ink); border-bottom-width:7px; border-radius:16px; padding:12px 8px; cursor:pointer; text-align:center; }
+  .cat:active { transform:translateY(3px); }
+  .cat i { display:block; font-style:normal; font-size:38px; line-height:1.2; }
+  .cat b { display:block; font-size:17px; margin:2px 0; }
+  .cat small { font-size:13px; font-weight:600; }
+  .link { display:block; margin:12px auto 0; background:none; border:0; font-family:inherit; font-size:15px; font-weight:700; color:var(--accent); text-decoration:underline; cursor:pointer; padding:6px 12px; }
+  #end { text-align:center; }
+  #end .score { font-size:52px; font-weight:900; margin:8px 0; color:var(--accent); }
+  [hidden] { display:none !important; }
+  @media (max-width:420px) { .tile { width:38px; height:42px; } .slot { width:28px; height:36px; font-size:17px; } .word { gap:3px; } #slots { gap:6px 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🔍 Đuổi Hình Bắt Chữ</h1>
+  <section id="home" hidden>
+    <p>Nhìn hình, ghép ý, đoán chữ! Chọn một chủ đề để bắt đầu:</p>
+    <div id="cats"></div>
+  </section>
+  <section id="play" hidden>
+    <div class="bar">
+      <span class="chip" id="num"></span>
+      <span class="chip" id="score"></span>
+      <span class="chip" id="best"></span>
+    </div>
+    <div id="pic"></div>
+    <div id="kind"></div>
+    <div id="slots"></div>
+    <div id="msg" role="status"></div>
+    <div id="tiles"></div>
+    <div class="actions">
+      <button id="hint">💡 Gợi ý (−3đ)</button>
+      <button id="clear">⌫ Xóa hết</button>
+      <button id="skip">⏭ Bỏ qua</button>
+    </div>
+    <div id="answer" hidden></div>
+    <button class="big" id="next" hidden>Câu tiếp theo ➜</button>
+    <button class="link" id="quit">☰ Đổi chủ đề</button>
+  </section>
+  <section id="end" hidden>
+    <p>Hết lượt! Điểm của bạn:</p>
+    <div class="score" id="final"></div>
+    <p id="verdict"></p>
+    <button class="big" id="again">Chơi tiếp chủ đề này 🔄</button>
+    <button class="link" id="other">☰ Chọn chủ đề khác</button>
+  </section>
+</main>
+<script>
+"use strict";
+// ---------- Công cụ vẽ hình (khung 400 x 250) ----------
+const E = (c, x, y, s, extra = "") => `<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle" dominant-baseline="central" ${extra}>${c}</text>`;
+const BG = c => `<rect width="400" height="250" fill="${c}"/>`;
+const P = (d, stroke, w = 5, fill = "none", extra = "") => `<path d="${d}" stroke="${stroke}" stroke-width="${w}" fill="${fill}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const R = (x, y, w, h, fill, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
+const O = (cx, cy, rx, ry, fill, extra = "") => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
+const arrow = (d, tip, c = "#d63a3a") => P(d, c, 6) + P(tip, c, 6);
+
+// ---------- Đề bài: a = đáp án, g = hình, e = giải thích ----------
+const PUZZLES = [
+  { a:"CẦU CHÌ", e:"Cây cầu được vẽ bằng bút chì → cầu + chì.", g:() => BG("#fffef8")
+      + P("M40 170 Q175 40 310 170 M25 170 H325 M90 133 V170 M140 110 V170 M210 110 V170 M260 133 V170", "#6b6b6b", 5)
+      + P("M30 205 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0", "#9a9a9a", 3) + E("✏️", 345, 140, 80) },
+  { a:"CÁ HEO", e:"Con cá đi cùng con heo.", g:() => BG("#dff3ff") + E("🐟", 120, 125, 110) + E("🐷", 285, 125, 110) },
+  { a:"XƯƠNG RỒNG", e:"Khúc xương đặt cạnh con rồng.", g:() => BG("#fff1dc") + E("🦴", 110, 125, 110) + E("🐉", 285, 125, 130) },
+  { a:"BÁO CÁO", e:"Con báo và con cáo.", g:() => BG("#e8f7d9") + E("🐆", 115, 130, 120) + E("🦊", 290, 125, 110) },
+  { a:"XÀ PHÒNG", e:"Xà (rắn) nằm trong phòng.", g:() => BG("#f4e7cf")
+      + P("M0 0 L70 40 H330 L400 0 M70 40 V180 H330 V40 M0 250 L70 180 M400 250 L330 180", "#8a6a45", 4)
+      + R(95, 80, 55, 100, "#b98a4e") + O(138, 132, 4, 4, "#333") + R(230, 75, 70, 55, "#bfe6ff", 'stroke="#8a6a45" stroke-width="4"')
+      + P("M265 75 V130 M230 102 H300", "#8a6a45", 3) + E("🐍", 225, 195, 95) },
+  { a:"CHỔI LÔNG GÀ", e:"Cây chổi làm bằng lông lấy từ con gà.", g:() => BG("#eef0ff")
+      + P("M150 230 L200 130", "#8a5a2b", 10)
+      + ["#a0461e","#d9822b","#6b2f16","#e8a84a","#a0461e","#d9822b","#6b2f16"].map((c, i) =>
+          O(205, 82, 13, 52, c, `transform="rotate(${-55 + i * 22} 205 132)"`)).join("")
+      + E("🐔", 340, 180, 90) + arrow("M335 120 Q330 55 270 65", "M288 50 L268 66 L290 76") },
+  { a:"GỐI ÔM", e:"Đang ôm chiếc gối.", g:() => BG("#ffeef4")
+      + R(125, 100, 150, 115, "#ffffff", 'rx="40" stroke="#7a6a9a" stroke-width="4"')
+      + E("🤗", 200, 70, 85) + P("M150 85 Q80 150 190 170", "#f2b98a", 20) + P("M250 85 Q320 150 210 185", "#f2b98a", 20) },
+  { a:"THƯ RÁC", e:"Thư bị bỏ vào thùng rác.", g:() => BG("#eef3f3") + E("🗑️", 200, 170, 130)
+      + E("✉️", 185, 80, 70, 'transform="rotate(-20 185 80)"') + E("✉️", 265, 45, 55, 'transform="rotate(25 265 45)"') + E("✉️", 105, 40, 45, 'transform="rotate(-35 105 40)"') },
+  { a:"THƯ TAY", e:"Lá thư và bàn tay.", g:() => BG("#fff6e0") + E("✉️", 125, 125, 120) + E("✋", 285, 125, 115) },
+  { a:"BÓI CÁ", e:"Thầy bói xem quả cầu thấy con cá.", g:() => BG("#2d2352") + E("🔮", 235, 130, 190) + E("🐟", 235, 108, 70) + E("🧙", 75, 150, 110) },
+  { a:"SÂU XA", e:"Con sâu ở tít đằng xa.", g:() => BG("#cdeeff") + R(0, 90, 400, 160, "#9ad36a")
+      + P("M185 90 L60 250 H340 L215 90 Z", "#777", 3, "#b9b2a6") + P("M200 235 V200 M200 180 V155 M200 140 V125", "#fff", 5)
+      + E("🌳", 45, 140, 90) + E("🐛", 200, 92, 24) + E("👀", 330, 205, 55) },
+  { a:"ĐẦU THÚ", e:"Thân người nhưng cái đầu là đầu thú.", g:() => BG("#f1eadf")
+      + P("M165 115 H235 L245 185 H155 Z", "#2b5c9a", 6, "#4a86c8") + P("M170 120 L125 170 M230 120 L275 170", "#4a86c8", 18)
+      + P("M180 188 V238 M220 188 V238", "#3a3a55", 20) + E("🦁", 200, 72, 95) },
+  { a:"CẦU MÂY", e:"Cây cầu làm toàn bằng mây.", g:() => BG("#7fc4f5")
+      + [[35,190],[85,155],[140,132],[200,122],[260,132],[315,155],[365,190]].map(([x, y]) => E("☁️", x, y, 72)).join("")
+      + P("M35 135 Q200 15 365 135 M85 92 V135 M140 70 V112 M200 74 V102 M260 70 V112 M315 92 V135", "#8a5a2b", 5)
+      + E("🚶", 200, 82, 48) },
+  { a:"BÓNG BẨY", e:"Quả bóng đang được đòn bẩy bẩy lên.", g:() => BG("#e9f7ef")
+      + P("M40 215 H360", "#777", 4) + P("M250 215 L225 215 L237 180 Z M237 180 L250 215", "#555", 4, "#999")
+      + P("M45 140 L355 207", "#8a5a2b", 12) + E("⚽", 72, 100, 75) + E("👇", 345, 160, 65)
+      + arrow("M130 130 V70", "M115 88 L130 68 L145 88") },
+  { a:"ĐÁNH TRỐNG BỎ DÙI", c:"tn", kind:"Thành ngữ", e:"Đánh trống bằng tay, còn dùi thì bỏ vào thùng rác.", g:() => BG("#fdeee0")
+      + R(50, 120, 130, 80, "#c8412f") + O(115, 200, 65, 22, "#a83222") + O(115, 120, 65, 22, "#f7e6c4", 'stroke="#6b2a1a" stroke-width="4"')
+      + P("M55 135 L80 195 L105 140 L130 200 L155 140 L175 190", "#f7d27a", 3) + E("👊", 115, 72, 75)
+      + E("🗑️", 310, 180, 115) + P("M295 140 L265 60 M322 140 L350 55", "#8a5a2b", 9) + O(264, 57, 11, 11, "#8a5a2b") + O(351, 52, 11, 11, "#8a5a2b") },
+  { a:"CƯỠI NGỰA XEM HOA", c:"tn", kind:"Thành ngữ", e:"Vừa cưỡi ngựa vừa ngắm hoa.", g:() => BG("#e6f6ff") + R(0, 180, 400, 70, "#9ad36a")
+      + E("🏇", 130, 125, 140) + E("👀", 240, 90, 55) + E("🌸", 305, 175, 60) + E("🌷", 355, 140, 60) + E("🌺", 365, 205, 55) },
+  { a:"ĐÀO AO THẢ CÁ", e:"Đào đất làm ao rồi thả cá xuống.", g:() => BG("#dff0c8")
+      + O(245, 185, 125, 48, "#5fb4e8", 'stroke="#7a5a35" stroke-width="7"')
+      + P("M20 225 Q65 140 115 225 Z", "#7a5a35", 3, "#a9793f") + E("⛏️", 70, 125, 90)
+      + E("🐟", 265, 55, 65, 'transform="rotate(-50 265 55)"') + E("🐟", 220, 185, 48) + arrow("M300 80 Q325 110 300 145", "M298 123 L298 147 L320 140") },
+  { a:"BÁCH HÓA", e:"Bách = một trăm, thêm bông hoa.", g:() => BG("#fff0f7") + E("100", 135, 128, 100, 'font-weight="900" fill="#6c4ad6" font-family="Arial,sans-serif"') + E("🌸", 295, 125, 115) },
+  { a:"NHÀ THƯƠNG", e:"Ngôi nhà đầy tình thương.", g:() => BG("#e5f4ff") + E("🏠", 200, 145, 180) + E("❤️", 200, 45, 60) + E("💕", 70, 110, 60) + E("💕", 335, 100, 60) },
+  { a:"HOÀNG THẤT", kind:"Từ Hán Việt", e:"Hoàng = vàng, thất = bảy → số 7 màu vàng.", g:() => BG("#5a3d8a")
+      + E("7", 200, 130, 220, 'font-weight="900" fill="#ffd60a" stroke="#000" stroke-width="3" font-family="Arial,sans-serif"') },
+  { a:"TƯỞNG TƯỢNG", e:"Đang tưởng (nghĩ) về con voi (tượng).", g:() => BG("#f0ecff")
+      + O(255, 90, 115, 75, "#fff", 'stroke="#555" stroke-width="3"') + O(140, 165, 16, 12, "#fff", 'stroke="#555" stroke-width="3"') + O(120, 188, 9, 7, "#fff", 'stroke="#555" stroke-width="3"')
+      + E("🐘", 255, 92, 95) + E("🤔", 70, 200, 85) },
+  { a:"BÁO MỘNG", e:"Con báo đang ngủ mơ.", g:() => BG("#1f2a56")
+      + O(275, 75, 100, 58, "#fff") + O(185, 130, 15, 11, "#fff") + O(165, 150, 8, 6, "#fff")
+      + E("🌈", 250, 75, 70) + E("✨", 325, 75, 45) + E("🐆", 130, 195, 110) + E("💤", 75, 110, 60) + E("🌙", 40, 40, 45) },
+  { a:"BẤT BÌNH", e:"Bất = không, cái bình bị gạch bỏ → bất + bình.", g:() => BG("#f7efe2") + E("🏺", 200, 130, 170)
+      + P("M105 40 L295 220 M295 40 L105 220", "#d63a3a", 16) },
+  { a:"MẪU MÃ", e:"Mẫu = mẹ, mã = ngựa.", g:() => BG("#fdf3e3") + E("🤱", 115, 125, 130) + E("🐎", 290, 130, 125) },
+  { a:"CHÁY NHÀ RA MẶT CHUỘT", c:"tn", kind:"Thành ngữ", e:"Nhà cháy thì chuột mới ló mặt ra.", g:() => BG("#3b2a2a") + E("🏠", 150, 160, 160)
+      + E("🔥", 105, 75, 90) + E("🔥", 195, 70, 75) + E("🔥", 75, 175, 55) + arrow("M235 185 H280", "M265 170 L282 185 L265 200", "#ffd60a") + E("🐭", 335, 180, 90) },
+  { a:"ẾCH NGỒI ĐÁY GIẾNG", c:"tn", kind:"Thành ngữ", e:"Con ếch ngồi dưới đáy giếng nhìn lên trời.", g:() => BG("#a98b62")
+      + R(115, 20, 170, 220, "#2f3b45") + O(200, 30, 85, 22, "#9fd8ff", 'stroke="#7b7b7b" stroke-width="9"')
+      + [55,90,125,160,195,230].map((y, i) => P(`M100 ${y} H115 M285 ${y} H300`, "#6b4f30", 4) + P(`M${i % 2 ? 100 : 108} ${y - 35} v35 M${i % 2 ? 300 : 292} ${y - 35} v35`, "#6b4f30", 3)).join("")
+      + R(115, 205, 170, 35, "#3d7fa8") + E("🐸", 200, 185, 85) },
+  { a:"LÁ RỤNG VỀ CỘI", c:"tn", kind:"Thành ngữ", e:"Lá rơi xuống gốc cây (cội).", g:() => BG("#fdf0d5") + R(0, 205, 400, 45, "#b98a4e")
+      + E("🌳", 170, 105, 190) + P("M170 195 L125 235 M170 195 L170 240 M170 195 L220 235", "#6b3f1d", 9)
+      + E("🍂", 285, 75, 45) + E("🍂", 310, 135, 45) + E("🍂", 260, 195, 45) + arrow("M350 70 Q380 185 295 210", "M305 192 L292 211 L314 222") },
+  { a:"GẦN MỰC THÌ ĐEN GẦN ĐÈN THÌ SÁNG", c:"tn", kind:"Tục ngữ", e:"Ở cạnh con mực thì tối đen, ở cạnh cái đèn thì sáng.", g:() => R(0, 0, 200, 250, "#17171c") + R(200, 0, 200, 250, "#fff6b0")
+      + E("🦑", 65, 120, 90) + E("🌚", 145, 150, 75) + E("💡", 335, 120, 90) + E("😄", 255, 150, 75) },
+  { a:"CÀ PHÊ", e:"Quả cà và gương mặt đang “phê”.", g:() => BG("#f3e6da") + E("🍅", 125, 125, 115) + E("🥴", 285, 125, 110) },
+  // ----- Ca dao, tục ngữ, thành ngữ -----
+  { a:"CÓ CÔNG MÀI SẮT CÓ NGÀY NÊN KIM", c:"tn", kind:"Tục ngữ", e:"Thỏi sắt mài mãi trên đá cũng thành cây kim.", g:() => BG("#eef1f5")
+      + R(25, 165, 150, 45, "#8d8d86", 'rx="8"') + R(35, 130, 130, 30, "#59616b", 'rx="4"') + E("✊", 100, 95, 75) + P("M20 118 Q8 135 20 152 M180 118 Q192 135 180 152", "#d63a3a", 4)
+      + arrow("M205 145 H265", "M248 128 L267 145 L248 162") + P("M300 215 L368 75", "#7f8a96", 7) + O(366, 80, 4, 11, "#eef1f5", 'transform="rotate(26 366 80)"') + P("M366 80 Q330 30 300 70 T270 60", "#d63a3a", 3) + E("✨", 325, 200, 34) },
+  { a:"ĂN QUẢ NHỚ KẺ TRỒNG CÂY", c:"tn", kind:"Tục ngữ", e:"Đang ăn quả mà nghĩ tới người trồng cây.", g:() => BG("#eaf7e2")
+      + O(265, 88, 125, 78, "#fff", 'stroke="#555" stroke-width="3"') + O(140, 150, 15, 11, "#fff", 'stroke="#555" stroke-width="3"') + O(120, 170, 8, 6, "#fff", 'stroke="#555" stroke-width="3"')
+      + E("👨‍🌾", 220, 92, 85) + E("🌳", 315, 90, 90) + E("😋", 65, 190, 85) + E("🍎", 135, 215, 48) },
+  { a:"CÁ LỚN NUỐT CÁ BÉ", c:"tn", kind:"Tục ngữ", e:"Con cá to đang đuổi nuốt con cá nhỏ.", g:() => BG("#a9defa") + E("🐟", 145, 130, 220, 'transform="translate(290 0) scale(-1 1)"') + E("🐟", 330, 135, 48, 'transform="translate(660 0) scale(-1 1)"') + E("💦", 372, 100, 30) },
+  { a:"NƯỚC MẮT CÁ SẤU", c:"tn", kind:"Thành ngữ", e:"Con cá sấu đang rơi nước mắt.", g:() => BG("#e8f5dc") + E("🐊", 210, 105, 190) + E("💧", 95, 150, 42) + E("💧", 125, 195, 42) + E("💧", 75, 210, 36) + O(100, 236, 85, 10, "#6fc3f0") },
+  { a:"ĐẦU VOI ĐUÔI CHUỘT", c:"tn", kind:"Thành ngữ", e:"Phía đầu là con voi, phía đuôi lại là con chuột.", g:() => BG("#f3eefc")
+      + '<clipPath id="cl"><rect x="0" y="0" width="200" height="250"/></clipPath><clipPath id="cr"><rect x="200" y="0" width="200" height="250"/></clipPath>'
+      + `<g clip-path="url(#cl)">${E("🐘", 200, 125, 210)}</g><g clip-path="url(#cr)">${E("🐁", 200, 125, 210)}</g>` + P("M200 15 V235", "#6c4ad6", 3, "none", 'stroke-dasharray="8 10"') },
+  { a:"KIẾN THA LÂU CŨNG ĐẦY TỔ", c:"tn", kind:"Tục ngữ", e:"Đàn kiến tha mồi, lâu dần cũng đầy tổ.", g:() => BG("#fdf1d6") + R(0, 200, 400, 50, "#c79a5b")
+      + P("M250 205 Q290 60 325 60 Q360 60 395 205 Z", "#7a5327", 4, "#a9793f") + O(325, 150, 34, 30, "#3c2814") + E("🍞", 312, 155, 32) + E("🍚", 340, 158, 30) + E("🍪", 325, 135, 28)
+      + [45, 120, 195].map((x, i) => E("🐜", x, 185, 52) + E(["🍞","🍪","🍚"][i], x, 145, 32)).join("") + arrow("M60 90 H215", "M198 74 L217 90 L198 106") + E("⏳", 40, 45, 46) },
+  { a:"MỘT CON NGỰA ĐAU CẢ TÀU BỎ CỎ", c:"tn", kind:"Tục ngữ", e:"Một con ngựa ốm, cả chuồng (tàu ngựa) không ăn cỏ.", g:() => BG("#f6ecdc")
+      + E("🐴", 75, 105, 95) + E("🤕", 115, 45, 48) + E("🐴", 190, 90, 62) + E("🐴", 260, 90, 62) + E("🐴", 330, 90, 62) + E("😢", 215, 45, 30) + E("😢", 285, 45, 30) + E("😢", 355, 45, 30)
+      + E("🌿", 215, 195, 62) + E("🌿", 265, 195, 62) + E("🌿", 315, 195, 62) + P("M190 160 L340 232 M340 160 L190 232", "#d63a3a", 9) },
+  { a:"NƯỚC CHẢY ĐÁ MÒN", c:"tn", kind:"Tục ngữ", e:"Nước nhỏ mãi, tảng đá cũng mòn lõm.", g:() => BG("#e3f3fb") + P("M50 230 Q55 135 110 125 Q165 120 180 165 Q200 195 220 165 Q240 120 290 125 Q345 135 350 230 Z", "#666", 5, "#a3a39d")
+      + O(200, 172, 27, 8, "#4fb0e6") + E("💧", 200, 35, 45) + E("💧", 200, 85, 45) + E("💧", 200, 135, 45) + P("M85 185 l25 10 M280 180 l28 -8 M140 210 l22 -6", "#777", 4) },
+  { a:"CÔNG CHA NHƯ NÚI THÁI SƠN", c:"tn", kind:"Ca dao", e:"Công ơn của cha lớn như quả núi (núi Thái Sơn).", g:() => BG("#e4f1ff") + E("👨", 70, 110, 105) + E("👧", 115, 185, 60) + E("=", 175, 130, 80, 'font-weight="900" fill="#d63a3a" font-family="Arial,sans-serif"') + E("⛰️", 300, 120, 180) },
+  { a:"BẦU ƠI THƯƠNG LẤY BÍ CÙNG", c:"tn", kind:"Ca dao", e:"Quả bầu thương quả bí.", g:() => BG("#fff4e8")
+      + P("M20 25 H380", "#7a5327", 8) + P("M95 25 V70 M300 25 V95", "#4c8c2b", 6) + O(95, 100, 32, 36, "#9ccc65") + O(95, 168, 55, 52, "#8bc34a") + O(80, 160, 5, 6, "#222") + O(110, 160, 5, 6, "#222") + P("M80 180 Q95 195 110 180", "#222", 4)
+      + O(265, 160, 38, 52, "#f08a24") + O(335, 160, 38, 52, "#f08a24") + O(300, 160, 40, 58, "#ff9f3a") + O(287, 155, 5, 6, "#222") + O(313, 155, 5, 6, "#222") + P("M285 175 Q300 190 315 175", "#222", 4) + E("❤️", 200, 125, 65) },
+
+  // ----- Câu nói hot trend -----
+  { a:"ÉT Ô ÉT", c:"tr", e:"Cách đọc vui của tín hiệu cầu cứu S.O.S.", g:() => BG("#ffe3e3") + E("🆘", 200, 110, 150) + E("😱", 60, 190, 75) + E("🙋", 340, 185, 85) },
+  { a:"CƠM CHÓ", c:"tr", e:"Bát cơm và chú chó: cảnh người độc thân phải xem cặp đôi tình tứ.", g:() => BG("#ffeef4") + E("🍚", 125, 135, 120) + E("🐶", 285, 130, 115) },
+  { a:"U LÀ TRỜI", c:"tr", e:"Chữ U = (là) bầu trời.", g:() => BG("#bfe4ff") + E("U", 75, 128, 150, 'font-weight="900" fill="#d63a3a" font-family="Arial,sans-serif"') + E("=", 180, 128, 85, 'font-weight="900" fill="#2b2140" font-family="Arial,sans-serif"')
+      + E("☀️", 315, 85, 85) + E("☁️", 270, 150, 90) + E("☁️", 350, 175, 75) },
+  { a:"CÁ MẬP CẮN CÁP", c:"tr", e:"Cá mập cắn đứt cáp quang: câu đùa mỗi khi mạng chậm.", g:() => BG("#3d9bd1") + P("M0 205 Q60 180 110 192 M205 190 Q300 175 400 210", "#222", 13) + P("M110 192 l12 -10 M110 192 l14 2 M110 192 l10 12 M205 190 l-12 -10 M205 190 l-14 3 M205 190 l-9 12", "#ffb020", 4)
+      + E("🦈", 200, 95, 160) + E("⚡", 158, 205, 50) + E("📵", 350, 50, 55) },
+  { a:"CÒN CÁI NỊT", c:"tr", e:"Tiền bay hết, chỉ còn lại sợi dây nịt (dây thun).", g:() => BG("#eef9ee") + E("💸", 80, 65, 75) + E("💸", 190, 45, 60) + E("💸", 300, 65, 75)
+      + O(200, 175, 80, 40, "none", 'stroke="#e08a1e" stroke-width="11"') + E("👉", 65, 178, 60) + E("😭", 340, 178, 65) },
+  { a:"ĐỈNH NÓC KỊCH TRẦN", c:"tr", e:"Đứng trên đỉnh nóc nhà, bay kịch lên trần.", g:() => R(0, 0, 200, 250, "#cfeaff") + R(200, 0, 200, 250, "#fff3d6")
+      + P("M30 150 L100 85 L170 150 Z", "#8c2f22", 5, "#d2513f") + R(45, 152, 110, 85, "#f7e0b5") + R(85, 185, 32, 52, "#8a5a2b") + E("🧍", 100, 52, 62)
+      + R(200, 0, 200, 28, "#8a6a45") + E("🎈", 300, 78, 95) + P("M255 45 L240 60 M345 45 L360 60", "#d63a3a", 6) + arrow("M300 225 V160", "M283 178 L300 158 L317 178") },
+  { a:"HẾT NƯỚC CHẤM", c:"tr", e:"Bát nước chấm đã cạn sạch: khen món ăn hoặc ai đó “hết chỗ chê”.", g:() => BG("#fff1e2") + E("🥟", 100, 80, 85) + E("🥢", 185, 70, 80)
+      + arrow("M130 125 Q170 150 205 150", "M190 135 L208 151 L190 164") + O(290, 165, 88, 30, "#fff", 'stroke="#3b6ea8" stroke-width="6"') + P("M203 168 Q215 235 290 235 Q365 235 377 168", "#3b6ea8", 6, "#fff") + O(290, 165, 60, 17, "#e9e4da") + E("0%", 290, 110, 44, 'font-weight="900" fill="#d63a3a" font-family="Arial,sans-serif"') },
+  { a:"CHỮA LÀNH", c:"tr", e:"Trái tim được chăm chữa cho lành.", g:() => BG("#e9fbf3") + E("❤️", 235, 125, 170) + E("🩹", 240, 115, 85) + E("👩‍⚕️", 75, 145, 110) + E("✨", 350, 55, 50) },
+  { a:"THẢ THÍNH", c:"tr", e:"Thả mồi tình yêu xuống cho “cá” cắn câu.", g:() => BG("#e6f7ff") + R(0, 125, 400, 125, "#6cc1ee") + P("M20 110 L230 20", "#8a5a2b", 8) + P("M230 20 V160", "#444", 3) + E("❤️", 230, 172, 45)
+      + E("🐟", 120, 195, 70) + E("😍", 120, 145, 32) + E("🐠", 335, 185, 65) + E("😍", 330, 138, 32) },
+  { a:"TRẺ TRÂU", c:"tr", e:"Em bé (trẻ) và con trâu.", g:() => BG("#eef8dd") + E("👶", 110, 125, 110) + E("🐃", 280, 130, 145) },
+  { a:"CÚ ĐÊM", c:"tr", e:"Con cú giữa trời đêm: người hay thức khuya.", g:() => BG("#17204a") + E("🌙", 325, 60, 70) + E("⭐", 70, 50, 28) + E("⭐", 150, 85, 20) + E("⭐", 250, 35, 22) + P("M40 215 H360", "#6b4a2a", 12) + E("🦉", 190, 145, 125) },
+  { a:"TRÀ XANH", c:"tr", e:"Tách trà màu xanh.", g:() => BG("#e3f6d8") + E("🍵", 200, 135, 170) + E("🍃", 75, 75, 65) + E("🍃", 330, 70, 65) },
+  { a:"NÉM ĐÁ", c:"tr", e:"Mọi người thi nhau ném đá: chê bai, chỉ trích trên mạng.", g:() => BG("#f1f1f4") + E("😠", 60, 80, 70) + E("😡", 60, 185, 70)
+      + [[150,60,-15],[205,95,20],[155,190,10],[225,170,-20]].map(([x, y, r]) => P(`M${x-22} ${y+8} L${x-14} ${y-14} L${x+8} ${y-18} L${x+24} ${y-2} L${x+14} ${y+16} L${x-10} ${y+18} Z`, "#555", 4, "#9b9b95", `transform="rotate(${r} ${x} ${y})"`) + P(`M${x-52} ${y} h16 M${x-48} ${y+10} h12`, "#777", 3)).join("")
+      + E("📱", 325, 125, 125) + E("😵", 325, 122, 48) },
+
+  // ----- Tên bài hát -----
+  { a:"TRỐNG CƠM", c:"bh", e:"Cái trống và bát cơm.", g:() => BG("#fff3dc") + E("🥁", 120, 130, 120) + E("🍚", 285, 130, 115) },
+  { a:"BA NGỌN NẾN LUNG LINH", c:"bh", e:"Ba ngọn nến đang tỏa sáng lung linh.", g:() => BG("#2a1f4d") + [90, 200, 310].map((x, i) => O(x, 105, 48, 60, "#ffcf5c", 'opacity="0.22"') + E("🕯️", x, 140, 115)).join("") + E("✨", 145, 60, 42) + E("✨", 258, 55, 42) + E("✨", 365, 60, 32) + E("✨", 35, 60, 32) },
+  { a:"CHIẾC KHĂN GIÓ ẤM", c:"bh", e:"Chiếc khăn + gió + hơi ấm.", g:() => BG("#eaf4ff") + E("🧣", 85, 125, 120) + E("🌬️", 210, 125, 100) + E("🔥", 325, 125, 100) },
+  { a:"HAI CON THẰN LẰN CON", c:"bh", e:"Hai con thằn lằn bé con.", g:() => BG("#f7f0da") + E("🦎", 125, 130, 100) + E("🦎", 280, 130, 100) + E("🍼", 125, 50, 45) + E("🍼", 280, 50, 45) },
+  { a:"KÌA CON BƯỚM VÀNG", c:"bh", e:"Tay chỉ “kìa”, con bướm màu vàng.", g:() => BG("#dff5e3") + E("👉", 80, 135, 100)
+      + O(240, 95, 48, 38, "#ffd21f", 'stroke="#c98f00" stroke-width="4" transform="rotate(35 240 95)"') + O(330, 95, 48, 38, "#ffd21f", 'stroke="#c98f00" stroke-width="4" transform="rotate(-35 330 95)"')
+      + O(250, 162, 34, 26, "#ffe45e", 'stroke="#c98f00" stroke-width="4" transform="rotate(-35 250 162)"') + O(320, 162, 34, 26, "#ffe45e", 'stroke="#c98f00" stroke-width="4" transform="rotate(35 320 162)"')
+      + O(285, 128, 9, 48, "#4a3410") + P("M282 82 Q270 55 255 52 M288 82 Q300 55 315 52", "#4a3410", 4) },
+  { a:"MỘT CON VỊT", c:"bh", e:"Số 1 và con vịt.", g:() => BG("#d8f1ff") + E("1", 100, 125, 160, 'font-weight="900" fill="#d63a3a" font-family="Arial,sans-serif"') + E("🦆", 265, 130, 150) },
+  { a:"CHIẾC ĐÈN ÔNG SAO", c:"bh", e:"Chiếc đèn lồng hình ngôi sao năm cánh.", g:() => BG("#1d2756") + O(200, 105, 95, 90, "#ffd84d", 'opacity="0.18"')
+      + P("M200 20 L221 80 L284 81 L234 119 L252 180 L200 144 L148 180 L166 119 L116 81 L179 80 Z", "#ffd84d", 5, "#e0312f") + O(200, 108, 88, 88, "none", 'stroke="#ffd84d" stroke-width="4"') + E("🕯️", 200, 108, 44)
+      + P("M200 197 V245", "#b98a4e", 8) + E("🌕", 345, 50, 55) + E("👧", 60, 200, 75) },
+  { a:"BÈO DẠT MÂY TRÔI", c:"bh", e:"Bèo dạt trên nước, mây trôi trên trời.", g:() => BG("#cfeaff") + R(0, 150, 400, 100, "#5fa9d6") + E("☁️", 90, 60, 85) + E("☁️", 200, 80, 70) + arrow("M260 65 H355", "M338 49 L357 65 L338 81", "#ffffff")
+      + [[50,195],[85,215],[115,190],[150,212],[185,195]].map(([x, y]) => O(x, y, 21, 11, "#4fa53a", 'stroke="#2f7d1f" stroke-width="3"') + O(x + 5, y - 4, 8, 4, "#8bd36f")).join("") + arrow("M235 203 H340", "M322 187 L342 203 L322 219", "#ffffff") },
+  { a:"ĐƯỜNG ĐẾN NGÀY VINH QUANG", c:"bh", e:"Con đường dẫn đến ngày đoạt cúp vinh quang.", g:() => BG("#ffe6a8") + R(0, 130, 400, 120, "#8ccf6a") + P("M190 130 L70 250 H330 L210 130 Z", "#777", 3, "#8f8b86") + P("M200 235 V210 M200 192 V172 M200 158 V145", "#fff", 5)
+      + E("🏆", 200, 82, 95) + E("🌅", 60, 75, 70) + E("📅", 340, 75, 65) + E("🏃", 145, 205, 65, 'transform="translate(290 0) scale(-1 1)"') },
+  { a:"CƠN MƯA NGANG QUA", c:"bh", e:"Đám mưa đang đi ngang qua.", g:() => BG("#d5e3ee") + E("🌧️", 130, 110, 140) + P("M20 85 H45 M10 115 H40 M20 145 H45", "#6d8296", 6) + arrow("M225 110 H360", "M338 88 L363 110 L338 132") + E("🏠", 300, 200, 65) + E("🌳", 230, 200, 60) },
+  { a:"NHẬT KÝ CỦA MẸ", c:"bh", e:"Cuốn nhật ký của người mẹ.", g:() => BG("#ffeef0") + E("📔", 115, 125, 125) + E("✍️", 180, 185, 55) + E("🤱", 295, 125, 125) },
+  { a:"VỢ NGƯỜI TA", c:"bh", e:"Cô dâu nay đã là vợ của người khác.", g:() => BG("#fbeaff") + E("👰", 145, 115, 110) + E("🤵", 245, 115, 110) + E("💒", 350, 60, 65) + E("😭", 50, 200, 70) + E("💔", 100, 220, 34) },
+  { a:"NƠI NÀY CÓ ANH", c:"bh", e:"Ghim đúng “nơi này”, ở đó có một chàng trai.", g:() => BG("#e8f4e3") + P("M0 200 L400 120 M120 250 L180 0 M280 250 L330 0", "#fff", 14) + E("📍", 130, 95, 125) + E("👇", 130, 205, 50) + E("👦", 285, 125, 115) },
+  { a:"CẢ NHÀ THƯƠNG NHAU", c:"bh", e:"Cả gia đình yêu thương nhau.", g:() => BG("#fff0ee") + E("👨", 150, 135, 80) + E("👩", 250, 135, 80) + E("👧", 165, 210, 55) + E("👦", 235, 210, 55) + P("M55 105 L200 20 L345 105", "#d2513f", 12) + E("❤️", 75, 160, 50) + E("❤️", 325, 160, 50) + E("❤️", 200, 60, 34) },
+
+  // ----- Tên phim -----
+  { a:"VUA SƯ TỬ", c:"ph", e:"Con sư tử đội vương miện của vua.", g:() => BG("#ffdf9e") + E("🦁", 200, 155, 150) + E("👑", 200, 50, 85) },
+  { a:"NỮ HOÀNG BĂNG GIÁ", c:"ph", e:"Nữ hoàng giữa băng tuyết.", g:() => BG("#d9f1ff") + E("👸", 200, 135, 140) + E("❄️", 70, 75, 75) + E("❄️", 335, 80, 75) + E("❄️", 95, 195, 50) + E("❄️", 310, 195, 50) },
+  { a:"NGƯỜI NHỆN", c:"ph", e:"Người + con nhện.", g:() => BG("#ececf5") + P("M290 0 V65", "#777", 3) + E("🧍", 110, 130, 140) + E("🕷️", 290, 125, 120) },
+  { a:"NGƯỜI DƠI", c:"ph", e:"Người + con dơi.", g:() => BG("#4b4a78") + E("🧍", 110, 130, 140) + E("🦇", 285, 120, 135) + E("🌕", 365, 40, 45) },
+  { a:"BỐ GIÀ", c:"ph", e:"Người bố theo năm tháng đã già đi.", g:() => BG("#f5ecdf") + E("👨", 80, 110, 105) + E("👦", 130, 190, 55) + arrow("M170 125 H235", "M217 107 L238 125 L217 143") + E("👴", 310, 125, 120) + E("⏳", 202, 70, 45) },
+  { a:"MẮT BIẾC", c:"ph", e:"Đôi mắt màu xanh biếc.", g:() => BG("#fdeee2") + P("M40 130 Q200 -10 360 130 Q200 265 40 130 Z", "#3a2a20", 8, "#fff") + O(200, 128, 62, 62, "#1fa3d8") + O(200, 128, 45, 45, "#54c8ee") + O(200, 128, 24, 24, "#10222e") + O(218, 108, 11, 11, "#fff")
+      + P("M75 85 L55 60 M125 52 L112 22 M200 38 V8 M275 52 L288 22 M325 85 L345 60", "#3a2a20", 7) },
+  { a:"MƯA ĐỎ", c:"ph", e:"Cơn mưa có màu đỏ.", g:() => BG("#d9dde6") + E("☁️", 140, 70, 130) + E("☁️", 255, 70, 140) + [[95,140],[150,155],[205,140],[260,155],[315,140],[120,200],[178,210],[235,200],[292,210]].map(([x, y]) => P(`M${x} ${y-16} Q${x+17} ${y+10} ${x} ${y+16} Q${x-17} ${y+10} ${x} ${y-16} Z`, "#8c1212", 2, "#dc2323")).join("") },
+  { a:"LẬT MẶT", c:"ph", e:"Khuôn mặt bị lật từ hiền sang dữ.", g:() => BG("#efe6ff") + E("😇", 100, 130, 115) + E("😈", 300, 130, 115) + arrow("M150 50 Q200 15 250 48", "M228 46 L253 50 L250 25") + arrow("M250 210 Q200 245 150 212", "M172 214 L147 210 L150 235") },
+  { a:"TIỆC TRĂNG MÁU", c:"ph", e:"Bữa tiệc dưới vầng trăng đỏ như máu.", g:() => BG("#1a1430") + O(290, 75, 58, 58, "#c81e1e") + O(270, 60, 11, 9, "#a01414") + O(308, 88, 15, 12, "#a01414") + O(300, 48, 7, 6, "#a01414") + P("M275 130 V150 M300 131 V165 M320 125 V143", "#c81e1e", 6)
+      + O(150, 205, 130, 28, "#8a5a2b") + E("🥂", 75, 160, 65) + E("🍗", 150, 180, 55) + E("🍷", 215, 165, 60) + E("🎉", 65, 60, 65) },
+  { a:"TÔI THẤY HOA VÀNG TRÊN CỎ XANH", c:"ph", e:"Tôi nhìn thấy những bông hoa vàng trên thảm cỏ xanh.", g:() => BG("#d5efff") + R(0, 150, 400, 100, "#5fb83d") + E("🙋", 65, 130, 115) + E("👀", 155, 85, 58)
+      + [[215,170],[275,195],[335,165],[375,205]].map(([x, y]) => P(`M${x} ${y} V${y+38}`, "#2f7d1f", 5) + [0,72,144,216,288].map(r => O(x, y - 15, 9, 14, "#ffd21f", `transform="rotate(${r} ${x} ${y})"`)).join("") + O(x, y, 8, 8, "#d98200")).join("") },
+  { a:"CUA LẠI VỢ BẦU", c:"ph", e:"Con cua quay lại bên người vợ đang mang bầu.", g:() => BG("#ffe9e0") + E("🦀", 100, 145, 115) + E("🤰", 305, 130, 140) + arrow("M130 70 Q205 15 265 60", "M243 60 L268 64 L268 38") + E("💍", 200, 85, 45) },
+  { a:"VỀ NHÀ ĐI CON", c:"ph", e:"Gọi con quay về nhà.", g:() => BG("#ffe9c7") + R(0, 205, 400, 45, "#a8d08d") + E("🏠", 105, 135, 150) + E("👨", 190, 180, 55) + E("👋", 222, 150, 36) + E("👧", 345, 175, 80) + arrow("M300 95 H215", "M233 78 L213 95 L233 112") },
+  { a:"ĐẤT RỪNG PHƯƠNG NAM", c:"ph", e:"Đất rừng, kim la bàn chỉ về phương Nam.", g:() => BG("#def2d2") + R(0, 195, 400, 55, "#a9743f") + E("🌳", 55, 140, 115) + E("🌳", 135, 150, 105) + E("🌳", 200, 145, 90)
+      + O(320, 115, 65, 65, "#fff", 'stroke="#444" stroke-width="7"') + E("B", 320, 68, 24, 'font-weight="900" fill="#777" font-family="Arial,sans-serif"') + E("N", 320, 162, 28, 'font-weight="900" fill="#d63a3a" font-family="Arial,sans-serif"') + E("T", 274, 115, 20, 'font-weight="900" fill="#777" font-family="Arial,sans-serif"') + E("Đ", 366, 115, 20, 'font-weight="900" fill="#777" font-family="Arial,sans-serif"')
+      + P("M312 112 L320 146 L328 112 Z", "#d63a3a", 2, "#d63a3a") + P("M312 112 L320 84 L328 112 Z", "#999", 2, "#ccc") },
+];
+
+const CATS = {
+  tn: { name: "Ca dao tục ngữ", icon: "📜", bg: "#ffe08a", label: "Tục ngữ" },
+  tr: { name: "Câu nói hot trend", icon: "🔥", bg: "#ffb3c1", label: "Câu nói hot trend" },
+  bh: { name: "Tên bài hát", icon: "🎵", bg: "#b9e6ff", label: "Tên bài hát" },
+  ph: { name: "Tên phim", icon: "🎬", bg: "#d9ceff", label: "Tên phim" },
+  tu: { name: "Từ ngữ", icon: "🧩", bg: "#c9f2d6", label: "Từ ghép" },
+  all: { name: "Trộn tất cả", icon: "🎲", bg: "#ffd2a6" },
+};
+const catOf = p => p.c || "tu";
+const inCat = cat => PUZZLES.map((p, i) => i).filter(i => cat === "all" || catOf(PUZZLES[i]) === cat);
+
+
+// ---------- Trò chơi ----------
+const ROUND = 10;
+const $ = id => document.getElementById(id);
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "D").toUpperCase();
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let S; // trạng thái lượt chơi
+
+function goHome() { S = { home: true }; render(); }
+
+// Ưu tiên câu chưa gặp; hết câu mới thì trộn lại từ đầu
+function newRound(cat) {
+  const pool = inCat(cat), size = Math.min(ROUND, pool.length), key = "dhbc-seen-" + cat;
+  let seen = load(key, []);
+  const fresh = shuffle(pool.filter(i => !seen.includes(PUZZLES[i].a)));
+  const old = shuffle(pool.filter(i => seen.includes(PUZZLES[i].a)));
+  if (fresh.length < size) seen = [];
+  const order = shuffle(fresh.concat(old).slice(0, size));
+  save(key, seen.concat(order.map(i => PUZZLES[i].a)));
+  S = { cat, order, n: 0, score: 0 };
+  newPuzzle();
+}
+
+function newPuzzle() {
+  const letters = plain(PUZZLES[S.order[S.n]].a).replace(/ /g, "").split("");
+  const extra = "ABCDEGHIKLMNOPQRSTUVXY";
+  const total = Math.max(14, letters.length + 3);
+  const tiles = letters.slice();
+  while (tiles.length < total) tiles.push(extra[Math.floor(Math.random() * extra.length)]);
+  Object.assign(S, { tiles: shuffle(tiles), slots: letters.map(() => null), locked: [], hints: 0, done: null });
+  render();
+}
+
+const puzzle = () => PUZZLES[S.order[S.n]];
+const target = () => plain(puzzle().a).replace(/ /g, "");
+
+function render() {
+  const ended = !S.home && S.n >= S.order.length;
+  $("home").hidden = !S.home; $("play").hidden = S.home || ended; $("end").hidden = !ended;
+  if (S.home) {
+    $("cats").replaceChildren(...Object.entries(CATS).map(([id, c]) => {
+      const b = document.createElement("button"); b.className = "cat"; b.style.background = c.bg;
+      const best = load("dhbc-best-" + id, 0);
+      b.innerHTML = `<i>${c.icon}</i><b>${c.name}</b><small>${inCat(id).length} câu${best ? ` • 🏆 ${best}` : ""}</small>`;
+      b.onclick = () => newRound(id);
+      return b;
+    }));
+    return;
+  }
+  const bestKey = "dhbc-best-" + S.cat, best = S.ended ?? load(bestKey, 0);
+  if (ended) {
+    S.ended = best; // giữ kỷ lục cũ để vẽ lại vẫn đúng
+    if (S.score > best) save(bestKey, S.score);
+    $("final").textContent = `${S.score}/${S.order.length * 10}`;
+    $("verdict").textContent = S.score > best ? "🎉 Kỷ lục mới!" : S.score >= S.order.length * 7 ? "👏 Rất giỏi!" : "Thử lại lượt nữa nhé!";
+    return;
+  }
+  const p = puzzle(), words = p.a.split(" ");
+  $("num").textContent = `Câu ${S.n + 1}/${S.order.length}`;
+  $("score").textContent = `⭐ ${S.score} điểm`;
+  $("best").textContent = `🏆 ${Math.max(best, S.score)}`;
+  $("pic").innerHTML = `<svg viewBox="0 0 400 250" role="img" aria-label="Hình đố">${p.g()}</svg>`;
+  $("kind").textContent = `${p.kind || CATS[catOf(p)].label} • ${words.length} tiếng • bấm chữ không dấu`;
+
+  let k = 0;
+  $("slots").replaceChildren(...words.map(w => {
+    const box = document.createElement("div"); box.className = "word";
+    for (let c = 0; c < plain(w).length; c++, k++) {
+      const i = k, b = document.createElement("button");
+      b.className = "slot" + (S.locked.includes(i) ? " locked" : "");
+      b.textContent = S.slots[i] === null ? "" : S.tiles[S.slots[i]];
+      b.onclick = () => remove(i);
+      box.append(b);
+    }
+    return box;
+  }));
+  const full = S.slots.every(x => x !== null);
+  $("slots").className = S.done === "right" ? "right" : full && !S.done ? "wrong" : "";
+  $("msg").textContent = S.done === "right" ? `✅ Chính xác! +${points()} điểm` : S.done === "skip" ? "Đáp án đây nhé:" : full ? "❌ Chưa đúng, thử lại!" : "";
+  $("tiles").replaceChildren(...S.tiles.map((ch, i) => {
+    const b = document.createElement("button"); b.className = "tile"; b.textContent = ch;
+    b.disabled = S.slots.includes(i); b.onclick = () => place(i);
+    return b;
+  }));
+  $("tiles").hidden = !!S.done;
+  $("hint").disabled = $("clear").disabled = $("skip").disabled = !!S.done;
+  $("answer").hidden = $("next").hidden = !S.done;
+  if (S.done) {
+    $("answer").innerHTML = `<b>${p.a}</b><p>${p.e}</p>`;
+    $("next").textContent = S.n + 1 < S.order.length ? "Câu tiếp theo ➜" : "Xem kết quả 🏁";
+  }
+}
+
+const points = () => Math.max(1, 10 - 3 * S.hints);
+
+function check() {
+  if (S.slots.every(x => x !== null) && S.slots.map(i => S.tiles[i]).join("") === target()) {
+    S.done = "right"; S.score += points();
+  }
+  render();
+}
+
+function place(tile) {
+  const i = S.slots.indexOf(null);
+  if (S.done || i < 0 || S.slots.includes(tile)) return;
+  S.slots[i] = tile; check();
+}
+
+function remove(i) {
+  if (S.done || S.locked.includes(i) || S.slots[i] === null) return;
+  S.slots[i] = null; render();
+}
+
+function clearAll() {
+  if (S.done) return;
+  S.slots = S.slots.map((v, i) => S.locked.includes(i) ? v : null); render();
+}
+
+function hint() {
+  if (S.done) return;
+  const t = target();
+  const i = S.slots.findIndex((v, k) => v === null || S.tiles[v] !== t[k]);
+  if (i < 0) return;
+  // Lấy một ô chữ đúng chưa dùng; nếu đã dùng hết thì gỡ khỏi ô chưa khóa
+  let tile = S.tiles.findIndex((c, k) => c === t[i] && !S.slots.includes(k));
+  if (tile < 0) tile = S.tiles.findIndex((c, k) => c === t[i] && !S.locked.includes(S.slots.indexOf(k)));
+  const old = S.slots.indexOf(tile);
+  if (old >= 0) S.slots[old] = null;
+  S.slots[i] = tile; S.locked.push(i); S.hints++; check();
+}
+
+$("hint").onclick = hint;
+$("clear").onclick = clearAll;
+$("skip").onclick = () => { S.done = "skip"; S.slots = S.slots.map(() => null); S.locked = []; render(); };
+$("next").onclick = () => { S.n++; if (S.n < S.order.length) newPuzzle(); else render(); };
+$("again").onclick = () => newRound(S.cat);
+$("quit").onclick = $("other").onclick = goHome;
+
+addEventListener("keydown", ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || S.home || S.n >= S.order.length) return;
+  if (ev.key === "Enter" && S.done) { ev.preventDefault(); $("next").click(); }
+  else if (ev.key === "Backspace") {
+    for (let i = S.slots.length - 1; i >= 0; i--) if (S.slots[i] !== null && !S.locked.includes(i)) { remove(i); break; }
+  } else if (ev.key.length === 1) {
+    const i = S.tiles.findIndex((c, k) => c === plain(ev.key) && !S.slots.includes(k));
+    if (i >= 0) place(i);
+  }
+});
+
+window.claude?.hot?.snapshot(() => S);
+const start = saved => { if (saved?.order) { S = saved; render(); } else goHome(); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
