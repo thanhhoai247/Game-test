@@ -22,8 +22,8 @@ Luật chơi nằm trong `rules.js`, có thể sửa để tạo màn mới.
 Game đố chữ tiếng Việt, nằm riêng trong thư mục `duoi-hinh-bat-chu/`. Mở file `duoi-hinh-bat-chu/index.html`
 bằng trình duyệt là chơi được, không cần cài đặt. Nếu đã bật GitHub Pages: `https://<tên-user>.github.io/Game-test/duoi-hinh-bat-chu/`.
 
-- Chủ đề: ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim, từ ngữ, hoặc trộn tất cả.
-- Mỗi lượt 10 câu ngẫu nhiên, ưu tiên câu chưa gặp. Đúng được 10 điểm, mỗi gợi ý trừ 3 điểm.
+- Chủ đề: ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim, từ ngữ, món ăn Việt, địa danh, tuổi thơ 8x 9x, lễ Tết, chuyện công sở, hoặc trộn tất cả (129 câu).
+- Mỗi lượt tối đa 10 câu ngẫu nhiên, ưu tiên câu chưa gặp. Đúng được 10 điểm, mỗi gợi ý trừ 3 điểm.
 - Đồng hồ: chọn sẵn 15 giây đến 2 phút, chỉnh từng 5 giây, hoặc không giới hạn. Bấm vào đồng hồ để đổi giờ khi đang chơi.
 - Nhạc nền và hiệu ứng âm thanh được tạo trực tiếp bằng Web Audio, giai điệu tự soạn.
 
