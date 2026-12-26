@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Đuổi Hình Bắt Chữ</title>
-<meta name="claude:search" content="Trò chơi đố chữ tiếng Việt Đuổi hình bắt chữ: xem tranh truyện vẽ tay nét mực có cử động, ghép ý rồi bấm chữ cái để đoán. Có chủ đề ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim, từ ngữ, món ăn Việt, địa danh, tuổi thơ, lễ Tết và chuyện công sở, nhạc nền vui, đồng hồ đếm ngược tự chọn số giây cho mỗi câu, gợi ý và tính điểm. Chữ viết tay, nền giấy cũ, phong cảnh làng quê.">
+<meta name="claude:search" content="Trò chơi đố chữ tiếng Việt Đuổi hình bắt chữ: xem tranh truyện vẽ tay nét mực có cử động, ghép ý rồi bấm chữ cái để đoán. Có chủ đề ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim, truyện cổ tích, trò chơi dân gian, câu chúc Tết, từ ngữ, món ăn Việt, địa danh, tuổi thơ, lễ Tết và chuyện công sở, nhạc nền vui, đồng hồ đếm ngược tự chọn số giây cho mỗi câu, gợi ý và tính điểm. Chữ viết tay, nền giấy cũ, phong cảnh làng quê.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 @font-face { font-family:Mali; font-weight:700; font-display:swap; src:url(fonts/mali-vietnamese-700-normal.woff2) format("woff2"); unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
@@ -162,10 +162,10 @@ dialog p { margin:0 0 12px; } dialog .btn { width:100%; margin-top:18px; }
   #play { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:20px 28px; }
   .top { grid-column:1/-1; }
   #play { gap:34px 28px; } .desk { min-height:390px; } .score { margin-right:6px; }
-  #cats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:46px 18px; }
+  #cats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:46px 18px; } .cat:last-child { grid-column:span 3; }
 }
 @media (max-width:560px) {
-  #cats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:36px 12px; padding-top:26px; }
+  #cats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:36px 12px; padding-top:26px; } .cat:last-child { grid-column:auto; }
   .cat img { width:82px; height:82px; margin-top:-30px; } .cat b { font-size:17px; } .cat { padding-bottom:10px; }
   .lead { font-size:16px; } .hero { margin-top:0; } .setup { display:block; } .setup > img { display:none; } .setup h2 { text-align:center; } .times { justify-content:center; } .chips { justify-content:center; }
   .stage { padding:8px 8px 9px; } .ribbon { font-size:18px; margin-top:-17px; padding:4px 16px 5px; } #clock { width:78px; height:78px; }
