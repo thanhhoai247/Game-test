@@ -6,6 +6,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const el = (tag, cls, props = {}) => Object.assign(document.createElement(tag), { className: cls }, props);
+const icon = name => `hinh/${name}.webp`;
 const inCat = cat => PUZZLES.map((p, i) => i).filter(i => cat === "all" || catOf(PUZZLES[i]) === cat);
 
 let S = { home: true };                       // trạng thái lượt chơi
@@ -32,8 +33,7 @@ function newRound(cat) {
 
 // Tải sẵn hình của cả lượt để sang câu không bị chớp
 function preload(order) {
-  const urls = new Set(order.flatMap(i => [...scene(PUZZLES[i]).matchAll(/href="([^"]+)/g)].map(m => m[1])));
-  preload.keep = [...urls].map(src => Object.assign(new Image(), { src }));
+  preload.keep = order.map(i => Object.assign(new Image(), { src: picOf(PUZZLES[i]) }));
 }
 
 function newPuzzle() {
@@ -139,7 +139,9 @@ function render() {
   $("score").textContent = S.score;
   $("cat").textContent = CATS[S.cat].name;
   if ($("pic").dataset.a !== p.a) { $("pic").dataset.a = p.a; $("pic").innerHTML = scene(p); }
-  $("kind").textContent = `${p.kind || CATS[catOf(p)].label}, ${words.length} tiếng`;
+  const c = CATS[catOf(p)];
+  $("ask").textContent = p.c === "tn" && p.kind ? `Đây là câu ${p.kind.toLowerCase()} nào?` : c.ask;
+  $("kind").textContent = `${p.kind || c.label}, ${words.length} tiếng`;
   drawClock();
 
   let k = 0;
@@ -162,8 +164,8 @@ function render() {
   $("tiles").hidden = $("tools").hidden = !!S.done;
   $("result").hidden = !S.done;
   if (S.done) {
-    const [img, say] = { right: ["🥳", `Chính xác! +${points()} điểm`], skip: ["🤗", "Không sao, đáp án là"], time: ["⏰", "Hết giờ mất rồi! Đáp án là"] }[S.done];
-    $("r-img").src = imgOf(img); $("r-say").textContent = say; $("r-answer").textContent = p.a; $("r-why").textContent = p.e;
+    const [img, say] = { right: ["dung", `Chính xác! +${points()} điểm`], skip: ["khongsao", "Không sao, đáp án là"], time: ["hetgio", "Hết giờ mất rồi! Đáp án là"] }[S.done];
+    $("r-img").src = icon(img); $("r-say").textContent = say; $("r-answer").textContent = p.a; $("r-why").textContent = p.e;
     $("next").textContent = S.n + 1 < S.order.length ? "Câu tiếp theo" : "Xem kết quả";
   }
 }
@@ -172,7 +174,7 @@ function drawHome() {
   $("cats").replaceChildren(...Object.entries(CATS).map(([id, c]) => {
     const b = el("button", "cat", { onclick: () => newRound(id) }), best = load("dhbc-best-" + id, 0);
     b.style.setProperty("--c", c.bg);
-    b.innerHTML = `<img src="${imgOf(c.icon)}" alt=""><b>${c.name}</b><small>${inCat(id).length} câu${best ? `, kỷ lục ${best}` : ""}</small>`;
+    b.innerHTML = `<img src="${icon(id)}" alt=""><b>${c.name}</b><small>${inCat(id).length} câu${best ? `, kỷ lục ${best}` : ""}</small>`;
     return b;
   }));
 }
@@ -181,9 +183,9 @@ function drawEnd() {
   const key = "dhbc-best-" + S.cat, max = S.order.length * 10, best = S.oldBest ??= load(key, 0);
   if (S.score > best) save(key, S.score);
   const stars = S.score >= max * .8 ? 3 : S.score >= max * .5 ? 2 : S.score > 0 ? 1 : 0;
-  $("e-img").src = imgOf(stars === 3 ? "🏆" : stars === 2 ? "🤩" : "🤗");
+  $("e-img").src = icon(stars === 3 ? "cup" : stars === 2 ? "gioi" : "khongsao");
   $("e-title").textContent = S.score > best ? "Kỷ lục mới!" : ["Thử lại nhé!", "Cố thêm chút nữa!", "Giỏi quá!", "Xuất sắc!"][stars];
-  $("e-stars").replaceChildren(...[0, 1, 2].map(i => el("img", i < stars ? "" : "off", { src: imgOf("⭐"), alt: "" })));
+  $("e-stars").replaceChildren(...[0, 1, 2].map(i => el("img", i < stars ? "" : "off", { src: icon("sao"), alt: "" })));
   $("e-score").textContent = `${S.score}/${max}`;
   $("e-right").textContent = `Đoán đúng ${S.log.filter(x => x === "right").length}/${S.order.length} câu`;
   const missed = S.order.filter((_, i) => S.log[i] !== "right").map(i => PUZZLES[i].a);
@@ -193,7 +195,7 @@ function drawEnd() {
 
 function confetti(n) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const colors = ["#ff5d5d", "#ffc22e", "#4fc3f0", "#7a4fe0", "#6cc95a", "#ff9ac4"];
+  const colors = ["#cf4632", "#f3cf55", "#4a9c97", "#83649c", "#93ad4c", "#e8a0a0"];
   for (let i = 0; i < n; i++) {
     const c = el("i", "bit"), x = Math.random() * 100;
     c.style.cssText = `left:${x}vw;background:${colors[i % 6]};width:${7 + i % 4 * 2}px;height:${11 + i % 3 * 3}px;border-radius:${i % 3 ? 3 : 50}px`;
@@ -232,9 +234,6 @@ addEventListener("keydown", ev => {
 addEventListener("pointerdown", () => { if (!S.home && musicOn && !Sound.playing) Sound.play(true); });
 
 // ---------- Khởi động ----------
-$("logo").innerHTML = `<svg viewBox="0 0 520 226" aria-hidden="true">${[["Đ", 58, 76, "#ff5d5d", -7], ["u", 118, 82, "#ff8f2e", 4], ["ổ", 174, 74, "#ffb400", -4], ["i", 214, 82, "#5bbf4a", 5], ["H", 292, 76, "#22a7e0", -5], ["ì", 344, 82, "#7a4fe0", 4], ["n", 390, 82, "#ff6fa8", -4], ["h", 446, 76, "#ff5d5d", 6]]
-  .concat([["B", 96, 164, "#22a7e0", 5], ["ắ", 158, 168, "#7a4fe0", -4], ["t", 208, 164, "#ff6fa8", 5], ["C", 286, 164, "#ff8f2e", -6], ["h", 344, 162, "#5bbf4a", 4], ["ữ", 408, 170, "#ff5d5d", -4]])
-  .map(([t, x, y, c, r]) => `<g transform="rotate(${r} ${x} ${y})">${word3d(t, x, y, 92, c, "")}</g>`).join("")}</svg>`;
 Sound.music(musicOn); Sound.effects(fxOn);
 drawToggles();
 document.querySelectorAll(".times").forEach(drawTimes);

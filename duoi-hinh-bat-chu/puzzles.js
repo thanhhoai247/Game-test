@@ -1,262 +1,171 @@
 "use strict";
-/* Đề bài và hình vẽ. Mỗi câu gồm:
-   a = đáp án, c = chủ đề (khóa trong CATS, bỏ trống là "tu"), kind = loại (không bắt buộc), e = giải thích, g = hàm vẽ cảnh.
-   Khung hình 400 x 250, mặt đất ở y = 214. */
-(() => {
-  // ---------- Bộ đồ nghề vẽ ----------
-  let defs = "", uid = 0;
-  const mix = (hex, to, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
-  const lit = (c, k = .4) => mix(c, "#ffffff", k), dark = (c, k = .25) => mix(c, "#2a1040", k);
-  const grad = (a, b, kind = "v") => {
-    const id = "g" + uid++, stops = `<stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/>`;
-    defs += kind === "r" ? `<radialGradient id="${id}" cx=".35" cy=".28" r=".8">${stops}</radialGradient>`
-      : kind === "c" ? `<radialGradient id="${id}" cx=".5" cy=".42" r=".75">${stops}</radialGradient>`
-      : `<linearGradient id="${id}" x2="${kind === "h" ? 1 : 0}" y2="${kind === "h" ? 0 : 1}">${stops}</linearGradient>`;
-    return `url(#${id})`;
-  };
-  const file = e => "img/" + [...e].map(x => x.codePointAt(0).toString(16)).filter(x => x !== "fe0f").join("-") + ".webp";
+/* Đề bài. Mỗi câu: a đáp án, c chủ đề, kind loại câu (nếu khác nhãn chủ đề), e giải thích.
+   Tranh của từng câu nằm trong tranh/<đáp-án-không-dấu>.webp, vẽ ở ve/canh.js. */
+const PUZZLES = [
+  // Ca dao tục ngữ
+  { a: "ĐÁNH TRỐNG BỎ DÙI", c: "tn", kind: "Thành ngữ", e: "Đánh trống bằng tay, còn dùi thì bỏ vào thùng rác." },
+  { a: "CƯỠI NGỰA XEM HOA", c: "tn", kind: "Thành ngữ", e: "Vừa cưỡi ngựa vừa ngắm hoa." },
+  { a: "CHÁY NHÀ RA MẶT CHUỘT", c: "tn", kind: "Thành ngữ", e: "Nhà cháy thì chuột mới ló mặt ra." },
+  { a: "ẾCH NGỒI ĐÁY GIẾNG", c: "tn", kind: "Thành ngữ", e: "Con ếch ngồi dưới đáy giếng nhìn lên trời." },
+  { a: "LÁ RỤNG VỀ CỘI", c: "tn", kind: "Thành ngữ", e: "Lá rơi xuống gốc cây (cội)." },
+  { a: "GẦN MỰC THÌ ĐEN GẦN ĐÈN THÌ SÁNG", c: "tn", kind: "Tục ngữ", e: "Ở cạnh con mực thì tối đen, ở cạnh cái đèn thì sáng." },
+  { a: "CÓ CÔNG MÀI SẮT CÓ NGÀY NÊN KIM", c: "tn", kind: "Tục ngữ", e: "Thỏi sắt mài mãi trên đá cũng thành cây kim." },
+  { a: "ĂN QUẢ NHỚ KẺ TRỒNG CÂY", c: "tn", kind: "Tục ngữ", e: "Đang ăn quả mà nghĩ tới người trồng cây." },
+  { a: "CÁ LỚN NUỐT CÁ BÉ", c: "tn", kind: "Tục ngữ", e: "Con cá to đang đuổi nuốt con cá nhỏ." },
+  { a: "NƯỚC MẮT CÁ SẤU", c: "tn", kind: "Thành ngữ", e: "Con cá sấu đang rơi nước mắt." },
+  { a: "ĐẦU VOI ĐUÔI CHUỘT", c: "tn", kind: "Thành ngữ", e: "Phía đầu là con voi, phía đuôi lại là con chuột." },
+  { a: "KIẾN THA LÂU CŨNG ĐẦY TỔ", c: "tn", kind: "Tục ngữ", e: "Đàn kiến tha mồi, lâu dần cũng đầy tổ." },
+  { a: "MỘT CON NGỰA ĐAU CẢ TÀU BỎ CỎ", c: "tn", kind: "Tục ngữ", e: "Một con ngựa ốm, cả chuồng (tàu ngựa) không ăn cỏ." },
+  { a: "NƯỚC CHẢY ĐÁ MÒN", c: "tn", kind: "Tục ngữ", e: "Nước nhỏ mãi, tảng đá cũng mòn lõm." },
+  { a: "CÔNG CHA NHƯ NÚI THÁI SƠN", c: "tn", kind: "Ca dao", e: "Công ơn của cha lớn như quả núi (núi Thái Sơn)." },
+  { a: "BẦU ƠI THƯƠNG LẤY BÍ CÙNG", c: "tn", kind: "Ca dao", e: "Quả bầu thương quả bí." },
+  { a: "ÔNG NÓI GÀ BÀ NÓI VỊT", c: "tn", kind: "Thành ngữ", e: "Ông nói về gà, bà nói về vịt: mỗi người một ý." },
+  { a: "CHUỘT SA CHĨNH GẠO", c: "tn", kind: "Thành ngữ", e: "Chuột rơi trúng chĩnh gạo: bỗng dưng gặp may." },
+  { a: "ĐÀN GẢY TAI TRÂU", c: "tn", kind: "Thành ngữ", e: "Gảy đàn bên tai con trâu: nói mà người nghe không hiểu." },
+  // Câu nói hot trend
+  { a: "ÉT Ô ÉT", c: "tr", e: "Cách đọc vui của tín hiệu cầu cứu S.O.S." },
+  { a: "CƠM CHÓ", c: "tr", e: "Bát cơm và chú chó: cảnh người độc thân phải xem cặp đôi tình tứ." },
+  { a: "U LÀ TRỜI", c: "tr", e: "Chữ U = (là) bầu trời." },
+  { a: "CÁ MẬP CẮN CÁP", c: "tr", e: "Cá mập cắn đứt cáp quang: câu đùa mỗi khi mạng chậm." },
+  { a: "CÒN CÁI NỊT", c: "tr", e: "Tiền bay hết, chỉ còn lại sợi dây nịt (dây thun)." },
+  { a: "ĐỈNH NÓC KỊCH TRẦN", c: "tr", e: "Đứng trên đỉnh nóc nhà, bay kịch lên trần." },
+  { a: "HẾT NƯỚC CHẤM", c: "tr", e: "Bát nước chấm đã cạn sạch: khen món ăn hoặc ai đó “hết chỗ chê”." },
+  { a: "CHỮA LÀNH", c: "tr", e: "Trái tim được chăm chữa cho lành." },
+  { a: "THẢ THÍNH", c: "tr", e: "Thả mồi tình yêu xuống cho “cá” cắn câu." },
+  { a: "TRẺ TRÂU", c: "tr", e: "Em bé (trẻ) và con trâu." },
+  { a: "CÚ ĐÊM", c: "tr", e: "Con cú giữa trời đêm: người hay thức khuya." },
+  { a: "TRÀ XANH", c: "tr", e: "Tách trà màu xanh." },
+  { a: "NÉM ĐÁ", c: "tr", e: "Mọi người thi nhau ném đá: chê bai, chỉ trích trên mạng." },
+  { a: "LÒ VI SÓNG", c: "tr", e: "Lò + vi (vi khuẩn) + sóng: từ lóng chỉ cặp đôi chia tay rồi lại quay lại, như hâm nóng món cũ." },
+  { a: "CẢNH BÁO CÓ HÁT", c: "tr", e: "Chậu cảnh + con báo + đang hát: lời rào trước vui khi sắp cất giọng." },
+  { a: "DỰ ÁN MA", c: "tr", e: "Dự án do con ma làm chủ: kế hoạch nói mãi mà không bao giờ làm." },
+  { a: "CÔNG CHÚA PHÒNG TRỌ", c: "tr", e: "Cô công chúa sống trong căn phòng trọ nhỏ." },
+  { a: "HỒI CHIỀU TRỜI MƯA", c: "tr", e: "Quay lại (hồi) buổi chiều + trời đang mưa." },
+  { a: "TRÁI TIM CƠ BẮP", c: "tr", e: "Trái tim + quân cơ + bắp ngô: trào lưu gồng bắp tay tạo hình trái tim." },
+  { a: "HÚT CHÂN KHÔNG", c: "tr", e: "Máy hút + bàn chân + số không." },
+  // Tên bài hát
+  { a: "TRỐNG CƠM", c: "bh", e: "Cái trống và bát cơm." },
+  { a: "BA NGỌN NẾN LUNG LINH", c: "bh", e: "Ba ngọn nến đang tỏa sáng lung linh." },
+  { a: "CHIẾC KHĂN GIÓ ẤM", c: "bh", e: "Chiếc khăn + gió + hơi ấm." },
+  { a: "HAI CON THẰN LẰN CON", c: "bh", e: "Hai con thằn lằn bé con." },
+  { a: "KÌA CON BƯỚM VÀNG", c: "bh", e: "Tay chỉ “kìa”, con bướm màu vàng." },
+  { a: "MỘT CON VỊT", c: "bh", e: "Số 1 và con vịt." },
+  { a: "CHIẾC ĐÈN ÔNG SAO", c: "bh", e: "Chiếc đèn lồng hình ngôi sao năm cánh." },
+  { a: "BÈO DẠT MÂY TRÔI", c: "bh", e: "Bèo dạt trên nước, mây trôi trên trời." },
+  { a: "ĐƯỜNG ĐẾN NGÀY VINH QUANG", c: "bh", e: "Con đường dẫn đến ngày đoạt cúp vinh quang." },
+  { a: "CƠN MƯA NGANG QUA", c: "bh", e: "Đám mưa đang đi ngang qua." },
+  { a: "NHẬT KÝ CỦA MẸ", c: "bh", e: "Cuốn nhật ký của người mẹ." },
+  { a: "VỢ NGƯỜI TA", c: "bh", e: "Cô dâu nay đã là vợ của người khác." },
+  { a: "NƠI NÀY CÓ ANH", c: "bh", e: "Ghim đúng “nơi này”, ở đó có một chàng trai." },
+  { a: "CẢ NHÀ THƯƠNG NHAU", c: "bh", e: "Cả gia đình yêu thương nhau." },
+  { a: "KHÔNG BUÔNG", c: "bh", e: "Số không bị gió kéo đi mà bàn tay vẫn không chịu buông." },
+  { a: "NGƯỜI IM LẶNG GẶP NGƯỜI HAY NÓI", c: "bh", e: "Người kéo khóa miệng gặp người nói không ngừng." },
+  { a: "LẠC TRÔI", c: "bh", e: "Củ lạc đang trôi giữa dòng sông." },
+  { a: "NẮNG ẤM XA DẦN", c: "bh", e: "Nắng + cái ấm + đi xa dần." },
+  { a: "CẮT ĐÔI NỖI SẦU", c: "bh", e: "Cây kéo cắt đôi quả sầu riêng đang buồn." },
+  { a: "BẮC KIM THANG", c: "bh", e: "Bắc + cây kim + cái thang." },
+  { a: "PHƯỢNG HỒNG", c: "bh", e: "Chim phượng + màu hồng." },
+  // Tên phim
+  { a: "VUA SƯ TỬ", c: "ph", e: "Con sư tử đội vương miện của vua." },
+  { a: "NỮ HOÀNG BĂNG GIÁ", c: "ph", e: "Nữ hoàng giữa băng tuyết." },
+  { a: "NGƯỜI NHỆN", c: "ph", e: "Người + con nhện." },
+  { a: "NGƯỜI DƠI", c: "ph", e: "Người + con dơi." },
+  { a: "BỐ GIÀ", c: "ph", e: "Người bố theo năm tháng đã già đi." },
+  { a: "MẮT BIẾC", c: "ph", e: "Đôi mắt màu xanh biếc." },
+  { a: "MƯA ĐỎ", c: "ph", e: "Cơn mưa có màu đỏ." },
+  { a: "LẬT MẶT", c: "ph", e: "Khuôn mặt bị lật từ hiền sang dữ." },
+  { a: "TIỆC TRĂNG MÁU", c: "ph", e: "Bữa tiệc dưới vầng trăng đỏ như máu." },
+  { a: "TÔI THẤY HOA VÀNG TRÊN CỎ XANH", c: "ph", e: "Tôi nhìn thấy những bông hoa vàng trên thảm cỏ xanh." },
+  { a: "CUA LẠI VỢ BẦU", c: "ph", e: "Con cua quay lại bên người vợ đang mang bầu." },
+  { a: "VỀ NHÀ ĐI CON", c: "ph", e: "Gọi con quay về nhà." },
+  { a: "ĐẤT RỪNG PHƯƠNG NAM", c: "ph", e: "Đất rừng, kim la bàn chỉ về phương Nam." },
+  { a: "BẮT CÁ BA TAY", c: "ph", e: "Một người bắt ba con cá bằng ba tay." },
+  { a: "CON MẮT THỨ BA", c: "ph", e: "Con mắt đứng ở vị trí thứ ba thì mở to." },
+  { a: "THỎ ƠI", c: "ph", e: "Gọi con thỏ: “thỏ ơi!”" },
+  { a: "BỘ TỨ BÁO THỦ", c: "ph", e: "Bộ bốn con báo chụm tay vào nhau (thủ = tay)." },
+  { a: "SIÊU LỪA GẶP SIÊU LẦY", c: "ph", e: "Con lừa siêu nhân gặp đầm lầy siêu nhân." },
+  { a: "GẶP LẠI CHỊ BẦU", c: "ph", e: "Gặp lại người chị là quả bầu." },
+  // Từ ngữ
+  { a: "CẦU CHÌ", c: "tu", e: "Cây cầu được vẽ bằng bút chì → cầu + chì." },
+  { a: "CÁ HEO", c: "tu", e: "Con cá đi cùng con heo." },
+  { a: "XƯƠNG RỒNG", c: "tu", e: "Khúc xương đặt cạnh con rồng." },
+  { a: "BÁO CÁO", c: "tu", e: "Con báo và con cáo." },
+  { a: "XÀ PHÒNG", c: "tu", e: "Xà (rắn) nằm trong phòng." },
+  { a: "CHỔI LÔNG GÀ", c: "tu", e: "Cây chổi làm bằng lông lấy từ con gà." },
+  { a: "GỐI ÔM", c: "tu", e: "Đang ôm chiếc gối." },
+  { a: "THƯ RÁC", c: "tu", e: "Thư bị bỏ vào thùng rác." },
+  { a: "THƯ TAY", c: "tu", e: "Lá thư và bàn tay." },
+  { a: "BÓI CÁ", c: "tu", e: "Thầy bói nhìn quả cầu thấy con cá." },
+  { a: "SÂU XA", c: "tu", e: "Con sâu ở tít đằng xa." },
+  { a: "ĐẦU THÚ", c: "tu", e: "Thân người nhưng cái đầu là đầu thú." },
+  { a: "CẦU MÂY", c: "tu", e: "Cây cầu làm toàn bằng mây." },
+  { a: "BÓNG BẨY", c: "tu", e: "Quả bóng đang được đòn bẩy bẩy lên." },
+  { a: "BÁCH HÓA", c: "tu", e: "Bách = một trăm, thêm bông hoa." },
+  { a: "NHÀ THƯƠNG", c: "tu", e: "Ngôi nhà đầy tình thương." },
+  { a: "HOÀNG THẤT", c: "tu", kind: "Từ Hán Việt", e: "Hoàng = vàng, thất = bảy → số 7 màu vàng." },
+  { a: "TƯỞNG TƯỢNG", c: "tu", e: "Đang tưởng (nghĩ) về con voi (tượng)." },
+  { a: "BÁO MỘNG", c: "tu", e: "Con báo đang nằm mộng (mơ)." },
+  { a: "BẤT BÌNH", c: "tu", e: "Bất = không; cái bình bị gạch bỏ → bất + bình." },
+  { a: "MẪU MÃ", c: "tu", e: "Mẫu = mẹ, mã = ngựa." },
+  { a: "ĐÀO AO THẢ CÁ", c: "tu", e: "Đào đất làm ao rồi thả cá xuống." },
+  { a: "CÀ PHÊ", c: "tu", e: "Quả cà và gương mặt đang “phê”." },
+  { a: "SAO CHÉP", c: "tu", e: "Ngôi sao + cá chép." },
+  { a: "TRĂNG MẬT", c: "tu", e: "Mặt trăng + mật ong." },
+  { a: "BÀN BẠC", c: "tu", e: "Cái bàn + thỏi bạc." },
+  { a: "HOA TAI", c: "tu", e: "Bông hoa + cái tai." },
+  // Món ăn Việt
+  { a: "BÁNH BÒ", c: "ma", e: "Cái bánh + con bò." },
+  { a: "BÚN MỌC", c: "ma", e: "Bún đang mọc lên từ chậu." },
+  { a: "CAO LẦU", c: "ma", e: "Tòa lầu rất cao; cao lầu là món mì nổi tiếng của Hội An." },
+  { a: "CƠM CHÁY", c: "ma", e: "Bát cơm đang cháy." },
+  { a: "CHÂN GÀ CAY TÊ", c: "ma", e: "Chân gà + ớt cay + bị điện làm tê." },
+  // Địa danh
+  { a: "VŨNG TÀU", c: "dd", e: "Vũng nước + con tàu." },
+  { a: "SÓC TRĂNG", c: "dd", e: "Con sóc ngồi trên mặt trăng." },
+  { a: "MŨI NÉ", c: "dd", e: "Cái mũi đang né quả bóng." },
+  { a: "CỬA LÒ", c: "dd", e: "Cánh cửa + cái lò." },
+  { a: "CHỢ NỔI CÁI RĂNG", c: "dd", e: "Chợ nổi + cái răng." },
+  // Tuổi thơ 8x 9x
+  { a: "Ô ĂN QUAN", c: "tt", e: "Cái ô há miệng ăn ông quan." },
+  { a: "DÉP TỔ ONG", c: "tt", e: "Chiếc dép + tổ ong." },
+  { a: "KẸO KÉO", c: "tt", e: "Viên kẹo + cái kéo." },
+  { a: "RỒNG RẮN LÊN MÂY", c: "tt", e: "Rồng và rắn cùng leo lên mây." },
+  { a: "BỊT MẮT BẮT DÊ", c: "tt", e: "Bịt mắt để bắt con dê." },
+  // Lễ Tết
+  { a: "ÔNG CÔNG ÔNG TÁO", c: "le", e: "Ông là con công, ông kia là quả táo." },
+  { a: "MÂM NGŨ QUẢ", c: "le", e: "Mâm + ngủ (gợi âm “ngũ”) + quả." },
+  { a: "ĐÈN KÉO QUÂN", c: "le", e: "Cái đèn + cái kéo + quân cờ." },
+  { a: "PHÁO HOA", c: "le", e: "Khẩu pháo bắn ra bông hoa." },
+  // Chuyện công sở
+  { a: "HỌP HÀNH", c: "cs", e: "Các củ hành đang họp." },
+  { a: "TĂNG CA", c: "cs", e: "Xe tăng + cái ca uống nước." },
+  { a: "CHẤM CÔNG", c: "cs", e: "Chấm + con công." },
+  { a: "CỔ ĐÔNG", c: "cs", e: "Cái cổ giữa mùa đông." },
+];
 
-  // Hình 3D: tâm (x,y), cỡ s; f lật ngang, r xoay, a chuyển động, d độ trễ, n tên ảnh riêng
-  const I = (e, x, y, s, o = {}) => `<g transform="translate(${x} ${y}) rotate(${o.r || 0}) scale(${o.f ? -1 : 1} 1)"><g class="${o.a || ""}" style="animation-delay:${o.d ?? -(x % 7) / 3}s"><image href="${o.n ? `img/${o.n}.webp` : file(e)}" x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}"/></g></g>`;
-  const shade = (x, y, rx) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${rx * .16}" fill="#2a1040" opacity=".2"/>`;
-  // Hình đứng trên mặt đất, có bóng đổ
-  const put = (e, x, s, o = {}) => { const y = o.y || 214; return shade(x, y, s * .38) + I(e, x, y - s * .46, s, { a: "bob", ...o }); };
+const CATS = {
+  tn: { name: "Ca dao tục ngữ", bg: "#efc05a", label: "Tục ngữ", ask: "Đây là câu tục ngữ nào?" },
+  tr: { name: "Câu nói hot trend", bg: "#ef9a8a", label: "Câu nói hot trend", ask: "Câu hot trend nào đây?" },
+  bh: { name: "Tên bài hát", bg: "#9cc9cf", label: "Tên bài hát", ask: "Đây là bài hát nào?" },
+  ph: { name: "Tên phim", bg: "#bda9cf", label: "Tên phim", ask: "Đây là phim nào?" },
+  tu: { name: "Từ ngữ", bg: "#b7c868", label: "Từ ghép", ask: "Đây là từ gì?" },
+  ma: { name: "Món ăn Việt", bg: "#eda566", label: "Món ăn Việt", ask: "Đây là món gì?" },
+  dd: { name: "Địa danh", bg: "#94c7b4", label: "Địa danh", ask: "Đây là ở đâu?" },
+  tt: { name: "Tuổi thơ 8x 9x", bg: "#f0b0b4", label: "Tuổi thơ 8x 9x", ask: "Tuổi thơ có gì đây?" },
+  le: { name: "Lễ Tết", bg: "#e58a72", label: "Lễ Tết", ask: "Lễ Tết có gì đây?" },
+  cs: { name: "Chuyện công sở", bg: "#a9bcd4", label: "Chuyện công sở", ask: "Công sở có gì đây?" },
+  all: { name: "Trộn tất cả", bg: "#e6c98f" },
+};
 
-  const path = (d, c, w, fill = "none", x = "") => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="${fill}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
-  const fill = (d, f, x = "") => `<path d="${d}" fill="${f}" ${x}/>`;
-  const box = (x, y, w, h, f, r = 0, t = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${t}/>`;
-  const oval = (x, y, rx, ry, f, t = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${t}/>`;
-  const ball = (x, y, rx, ry, c, t = "") => oval(x, y, rx, ry, grad(lit(c, .5), dark(c, .18), "r"), t);
-  const block = (x, y, w, h, c, r = 8) => box(x, y + 5, w, h, dark(c, .4), r) + box(x, y, w, h, grad(lit(c, .3), c), r) + box(x + 5, y + 4, w - 10, Math.min(7, h / 4), "#fff", 4, 'opacity=".35"');
-  const tube = (d, c, w) => path(d, dark(c, .4), w + 3) + path(d, c, w) + path(d, lit(c, .5), w * .3, "none", `opacity=".8" transform="translate(${-w * .12} ${-w * .18})"`);
-  const arrow = (d, tip, c = "#ff5d5d", a = "nudge") => `<g class="${a}">${path(d, "#fff", 17)}${path(tip, "#fff", 17)}${path(d, dark(c, .25), 9, "none", 'transform="translate(0 3)"')}${path(tip, dark(c, .25), 9, "none", 'transform="translate(0 3)"')}${path(d, c, 9)}${path(tip, c, 9)}</g>`;
-  // Chữ khối 3D
-  const word = (t, x, y, s, c, a = "bob") => {
-    const at = `x="${x}" text-anchor="middle" dominant-baseline="central" font-size="${s}" font-weight="700"`, n = Math.max(3, Math.round(s / 16));
-    return `<g class="${a}">` + Array.from({ length: n }, (_, i) => `<text ${at} y="${y + n - i}" fill="${dark(c, .45)}" stroke="${dark(c, .45)}" stroke-width="${s / 14}" stroke-linejoin="round">${t}</text>`).join("")
-      + `<text ${at} y="${y}" fill="${c}" stroke="#fff" stroke-width="${s / 14}" stroke-linejoin="round" paint-order="stroke">${t}</text></g>`;
-  };
-  const cross = (x1, y1, x2, y2) => `<g class="pulse">${[[x1, y1, x2, y2], [x2, y1, x1, y2]].map(([a, b, c, d]) => path(`M${a} ${b} L${c} ${d}`, "#fff", 24) + tube(`M${a} ${b} L${c} ${d}`, "#ff4b4b", 13)).join("")}</g>`;
-  const puff = (x, y, s, o = .95, a = "drift") => `<g class="${a}" opacity="${o}"><g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><ellipse cx="0" cy="8" rx="34" ry="12"/><circle cx="-13" cy="0" r="13"/><circle cx="6" cy="-6" r="17"/><circle cx="21" cy="3" r="10"/></g></g>`;
-  // Bong bóng suy nghĩ
-  const think = (x, y, rx, ry, tx, ty) => { const dx = tx - x, dy = ty - y; return `<g>${[[.62, 13], [.78, 8], [.9, 5]].map(([k, r]) => oval(x + dx * k + 2, y + dy * k + 3, r, r * .85, "#2a1040", 'opacity=".15"') + oval(x + dx * k, y + dy * k, r, r * .85, "#fff")).join("")}${oval(x + 3, y + 5, rx, ry, "#2a1040", 'opacity=".15"')}${oval(x, y, rx, ry, grad("#ffffff", "#e6f1ff"))}</g>`; };
+const catOf = p => p.c;
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/Đ/g, "D").toLowerCase().replace(/ /g, "-");
+const picOf = p => `tranh/${slug(p.a)}.webp`;
 
-  // ---------- Phông cảnh ----------
-  // Sân khấu màu trơn có ánh đèn
-  const stage = c => box(0, 0, 400, 250, grad(lit(c, .62), c, "c")) + [[45, 45, 26], [350, 60, 36], [300, 28, 13], [95, 88, 12], [375, 140, 16], [20, 135, 16]].map(([x, y, r]) => oval(x, y, r, r, "#fff", 'opacity=".22"')).join("")
-    + fill("M0 188 Q200 166 400 188 V250 H0 Z", grad(lit(c, .35), dark(c, .12))) + fill("M0 188 Q200 166 400 188 V193 Q200 171 0 193 Z", "#fff", 'opacity=".35"');
-  // Bầu trời và đồi cỏ
-  const field = (top = "#5cc4f2", low = "#dff6ff") => box(0, 0, 400, 250, grad(top, low)) + puff(75, 45, .8) + puff(300, 34, 1, .9) + fill("M0 165 Q90 105 210 160 T400 140 V250 H0 Z", grad("#a5dd8d", "#7cc76f"))
-    + fill("M0 190 Q130 160 260 184 T400 178 V250 H0 Z", grad("#83d166", "#48a84f")) + [[30, 222], [120, 236], [350, 234], [245, 240], [385, 212]].map(([x, y]) => path(`M${x} ${y} l-4 -9 M${x} ${y} v-12 M${x} ${y} l5 -8`, "#368f45", 3)).join("");
-  const skyOnly = () => box(0, 0, 400, 250, grad("#4fb9f0", "#d8f4ff")) + puff(60, 215, 1.2, .7) + puff(345, 225, 1.3, .7);
-  const stars = [[35, 35], [90, 70], [150, 28], [215, 55], [262, 22], [370, 85], [325, 30], [20, 105], [180, 95]].map(([x, y], i) => `<circle class="twinkle" style="animation-delay:${-i * .5}s" cx="${x}" cy="${y}" r="${i % 3 ? 1.8 : 3}" fill="#fff3b8"/>`).join("");
-  const night = (c1 = "#241a5e", c2 = "#7059c4") => box(0, 0, 400, 250, grad(c1, c2)) + stars + fill("M0 180 Q100 130 220 178 T400 160 V250 H0 Z", grad("#4a3c96", "#33286f")) + fill("M0 204 Q160 180 400 200 V250 H0 Z", grad("#3a2f80", "#231b55"));
-  const sea = () => box(0, 0, 400, 250, grad("#4cc9ec", "#14629e")) + fill("M70 0 L130 0 L90 250 L-20 250 Z M220 0 L255 0 L290 250 L215 250 Z", "#fff", 'opacity=".1"')
-    + fill("M0 222 Q110 196 220 220 T400 212 V250 H0 Z", grad("#f3d9a0", "#d9a95f")) + [[40, 180], [360, 150], [330, 60], [60, 70], [205, 45]].map(([x, y], i) => `<circle class="rise" style="animation-delay:${-i * 1.3}s" cx="${x}" cy="${y}" r="${5 + i % 3 * 2}" fill="#fff" opacity=".35"/>`).join("");
-  const room = (c = "#ffd9a0") => box(0, 0, 400, 250, grad(lit(c, .35), c)) + Array.from({ length: 9 }, (_, i) => box(i * 50, 0, 25, 182, "#fff", 0, 'opacity=".18"')).join("") + box(0, 176, 400, 10, "#fff8ec") + box(0, 186, 400, 64, grad("#d99a5b", "#b06f3c")) + path("M0 208 H400 M0 230 H400 M70 186 L45 208 M200 186 V208 M330 186 L355 208 M120 208 L100 230 M285 208 L305 230", "#8f552b", 2, "none", 'opacity=".5"');
-  const water = y => box(0, y, 400, 250 - y, grad("#5ac5ee", "#1f7fbd")) + path(`M10 ${y + 18} q15 -8 30 0 t30 0 M150 ${y + 34} q15 -8 30 0 t30 0 M300 ${y + 16} q15 -8 30 0 t30 0`, "#fff", 3, "none", 'opacity=".5" class="sway"');
-
-  // ---------- Vật tự dựng ----------
-  const drum = (x, y) => shade(x, y + 88, 72) + fill(`M${x - 62} ${y} V${y + 66} Q${x} ${y + 100} ${x + 62} ${y + 66} V${y} Z`, grad("#ff7a66", "#b8232f", "h")) + path(`M${x - 58} ${y + 14} L${x - 38} ${y + 74} L${x - 14} ${y + 26} L${x + 8} ${y + 80} L${x + 32} ${y + 24} L${x + 54} ${y + 66}`, "#ffd45e", 5) + oval(x, y, 65, 21, dark("#ffd45e", .2)) + oval(x, y - 4, 65, 21, "#ffd45e") + oval(x, y - 5, 56, 16, grad("#fffdf4", "#f0dcb8"));
-  const pumpkin = (x, y) => shade(x, y + 56, 64) + [-40, 40, -22, 22, 0].map(d => ball(x + d, y, 30, 50, "#ff962e")).join("") + tube(`M${x} ${y - 46} q2 -14 12 -18`, "#5a9c3a", 10);
-  const gourd = (x, y) => shade(x, y + 68, 52) + ball(x, y - 42, 29, 32, "#8ed04b") + ball(x, y + 18, 50, 50, "#8ed04b") + tube(`M${x} ${y - 72} q-2 -12 -12 -14`, "#5a9c3a", 9);
-  const face = (x, y) => oval(x - 13, y, 5, 7, "#3b2350") + oval(x + 13, y, 5, 7, "#3b2350") + oval(x - 11, y - 3, 1.8, 2.4, "#fff") + oval(x + 15, y - 3, 1.8, 2.4, "#fff") + path(`M${x - 9} ${y + 13} q9 9 18 0`, "#3b2350", 4) + oval(x - 24, y + 11, 6, 4, "#ff8a8a", 'opacity=".7"') + oval(x + 24, y + 11, 6, 4, "#ff8a8a", 'opacity=".7"');
-  const compass = (x, y, r) => oval(x, y + 6, r + 7, r + 7, "#2a1040", 'opacity=".2"') + ball(x, y, r + 7, r + 7, "#f0a63a") + oval(x, y, r - 3, r - 3, grad("#fff", "#e9edf7")) + [["B", 0, -1, "#8a7a9a"], ["N", 0, 1, "#ff4040"], ["T", -1, 0, "#8a7a9a"], ["Đ", 1, 0, "#8a7a9a"]].map(([t, dx, dy, c]) => `<text x="${x + dx * (r - 17)}" y="${y + dy * (r - 17)}" text-anchor="middle" dominant-baseline="central" font-weight="700" font-size="${t === "N" ? 28 : 19}" fill="${c}">${t}</text>`).join("") + `<g class="sway">${fill(`M${x - 8} ${y} L${x} ${y + r - 32} L${x + 8} ${y} Z`, "#ff4040")}${fill(`M${x - 8} ${y} L${x} ${y - r + 32} L${x + 8} ${y} Z`, "#c3c9d8")}</g>` + oval(x, y, 5, 5, "#3b2350");
-  const lines = (...d) => d.map(x => path(x, "#fff", 6)).join("");
-  const pot = (x, y, w, c = "#e8744a") => shade(x, y + 2, w * .6) + fill(`M${x - w / 2} ${y - w * .52} H${x + w / 2} L${x + w * .36} ${y} H${x - w * .36} Z`, grad(lit(c, .25), dark(c, .15), "h")) + block(x - w * .57, y - w * .64, w * 1.14, w * .17, c, 7);
-  const kiln = x => shade(x, 216, 72) + block(x + 14, 66, 26, 50, "#c95a3f", 4) + fill(`M${x - 62} 214 V152 Q${x - 62} 88 ${x} 88 Q${x + 62} 88 ${x + 62} 152 V214 Z`, grad("#f28a63", "#a83c2c")) + path(`M${x - 58} 132 H${x + 58} M${x - 62} 160 H${x - 40} M${x + 40} 160 H${x + 62} M${x - 62} 188 H${x - 42} M${x + 42} 188 H${x + 62} M${x - 20} 132 V112 M${x + 22} 132 V112 M${x - 40} 110 H${x + 40} M${x} 110 V90`, "#ffd0b0", 3, "none", 'opacity=".7"') + fill(`M${x - 38} 214 V178 Q${x - 38} 142 ${x} 142 Q${x + 38} 142 ${x + 38} 178 V214 Z`, grad("#5a1a1a", "#ff8a2e")) + I("🔥", x, 184, 66, { a: "flame" });
-  const cup = (x, y, c, inside) => shade(x, y, 62) + tube(`M${x + 44} ${y - 84} Q${x + 88} ${y - 84} ${x + 82} ${y - 50} Q${x + 76} ${y - 24} ${x + 40} ${y - 30}`, c, 13) + fill(`M${x - 52} ${y - 100} L${x - 44} ${y - 8} Q${x} ${y + 6} ${x + 44} ${y - 8} L${x + 52} ${y - 100} Z`, grad(lit(c, .45), dark(c, .12), "h")) + oval(x, y - 100, 52, 14, lit(c, .6)) + oval(x, y - 98, 44, 10, inside);
-  const cape = (x, y, w, c = "#ff4b4b") => `<g class="sway">${fill(`M${x} ${y} Q${x - w} ${y + w * .3} ${x - w * 1.15} ${y + w * 1.1} Q${x - w * .7} ${y + w * .9} ${x - w * .45} ${y + w * 1.15} Q${x - w * .1} ${y + w * .9} ${x + w * .3} ${y + w} Q${x + w * .3} ${y + w * .4} ${x} ${y} Z`, grad(lit(c, .2), dark(c, .25)))}</g>`;
-  const speech = (x, y, rx, ry, tx, ty) => fill(`M${x - 14} ${y + ry * .7} L${tx} ${ty} L${x + 14} ${y + ry * .7} Z`, "#fff") + oval(x + 2, y + 5, rx, ry, "#2a1040", 'opacity=".15"') + oval(x, y, rx, ry, grad("#ffffff", "#e6f1ff"));
-  const asleep = (x, y, k = 1) => path(`M${x - 13 * k} ${y} q${5 * k} ${6 * k} ${10 * k} 0 M${x + 3 * k} ${y} q${5 * k} ${6 * k} ${10 * k} 0`, "#3b2350", 3.5 * k) + path(`M${x - 4 * k} ${y + 12 * k} q${4 * k} ${4 * k} ${8 * k} 0`, "#3b2350", 3 * k);
-  const beard = (x, y, w) => fill(`M${x - w} ${y} Q${x - w * 1.05} ${y + w * 1.5} ${x} ${y + w * 2.1} Q${x + w * 1.05} ${y + w * 1.5} ${x + w} ${y} Q${x} ${y + w * .6} ${x - w} ${y} Z`, grad("#ffffff", "#cfd6ea")) + path(`M${x - w * .4} ${y + w * .7} q4 ${w * .5} 8 ${w * .8} M${x + w * .3} ${y + w * .7} q-4 ${w * .5} -6 ${w * .8}`, "#b5bdd6", 3);
-  const cane = (x, y, h) => tube(`M${x} ${y} V${y - h} q0 -18 -18 -18 q-14 0 -14 14`, "#a86f36", 9);
-  const jar = (x, y) => shade(x, y, 78) + fill(`M${x - 48} ${y - 108} Q${x - 92} ${y - 60} ${x - 50} ${y - 4} Q${x} ${y + 8} ${x + 50} ${y - 4} Q${x + 92} ${y - 60} ${x + 48} ${y - 108} Z`, grad("#d98a55", "#8a4526", "h")) + path(`M${x - 68} ${y - 66} Q${x} ${y - 46} ${x + 68} ${y - 66}`, "#ffd9a8", 5, "none", 'opacity=".6"') + oval(x, y - 108, 58, 17, "#a85c35") + oval(x, y - 108, 48, 12, "#5a2a18") + fill(`M${x - 48} ${y - 108} Q${x} ${y - 158} ${x + 48} ${y - 108} Q${x} ${y - 94} ${x - 48} ${y - 108} Z`, grad("#ffffff", "#dfe3ef"));
-  const ingot = (x, y) => fill(`M${x - 34} ${y} L${x - 22} ${y - 22} H${x + 22} L${x + 34} ${y} Z`, grad("#f4f7ff", "#8e9ab8")) + fill(`M${x - 22} ${y - 22} L${x - 14} ${y - 29} H${x + 30} L${x + 22} ${y - 22} Z`, "#ffffff") + fill(`M${x + 34} ${y} L${x + 22} ${y - 22} L${x + 30} ${y - 29} L${x + 42} ${y - 8} Z`, "#7a86a6");
-  const table = (x, y, w, h) => shade(x, y, w * .55) + [-1, 1].map(k => block(x + k * w * .4 - 8, y - h, 16, h - 5, "#a8642f", 4)).join("") + block(x - w / 2, y - h - 12, w, 20, "#d08a4c", 8);
-  const umbrella = (x, y, c = "#7a4fe0") => tube(`M${x} ${y - 50} V${y + 96} q0 18 18 18 q16 0 16 -16`, "#a86f36", 9) + fill(`M${x - 92} ${y} Q${x - 88} ${y - 92} ${x} ${y - 94} Q${x + 88} ${y - 92} ${x + 92} ${y} Q${x + 70} ${y - 16} ${x + 46} ${y} Q${x + 23} ${y - 14} ${x} ${y} Q${x - 23} ${y - 14} ${x - 46} ${y} Q${x - 70} ${y - 16} ${x - 92} ${y} Z`, grad(lit(c, .35), c)) + path(`M${x} ${y - 94} v-12`, "#a86f36", 8);
-  const noodle = (x, y, s) => path(`M${x} ${y} q-${s * .2} -${s * .3} 0 -${s * .55} t0 -${s * .5}`, "#e5dcc6", 9) + path(`M${x} ${y} q-${s * .2} -${s * .3} 0 -${s * .55} t0 -${s * .5}`, "#fffdf5", 6);
-  const RED = { n: "drop-red" };
-
-  const PUZZLES = [
-    // ===== TỪ NGỮ =====
-    { a: "CẦU CHÌ", e: "Cây cầu được vẽ bằng bút chì → cầu + chì.", g: () => box(0, 0, 400, 250, "#fffdf4") + Array.from({ length: 11 }, (_, i) => box(0, 18 + i * 23, 400, 1.5, "#bfe0f5")).join("") + box(34, 0, 2, 250, "#ffb3b3")
-        + `<g class="draw">${path("M50 172 Q180 30 316 172", "#5d5a66", 7, "none", 'pathLength="1"')}${path("M40 172 H322", "#5d5a66", 7, "none", 'pathLength="1"')}${path("M98 134 V172 M140 110 V172 M183 101 V172 M226 110 V172 M268 134 V172", "#7d7a88", 5, "none", 'pathLength="1"')}${path("M55 208 q20 -11 40 0 t40 0 t40 0 t40 0 t40 0 t40 0", "#a9a6b4", 4, "none", 'pathLength="1"')}</g>` + I("✏️", 350, 128, 108, { a: "shake" }) },
-    { a: "CÁ HEO", e: "Con cá đi cùng con heo.", g: () => stage("#7fd6f5") + put("🐟", 122, 140, { f: 1 }) + put("🐷", 284, 135) },
-    { a: "XƯƠNG RỒNG", e: "Khúc xương đặt cạnh con rồng.", g: () => stage("#ffc56e") + put("🦴", 112, 125, { a: "sway" }) + put("🐉", 280, 165) },
-    { a: "BÁO CÁO", e: "Con báo và con cáo.", g: () => field() + put("🐆", 120, 155, { y: 222 }) + put("🦊", 288, 130, { y: 222 }) },
-    { a: "XÀ PHÒNG", e: "Xà (rắn) nằm trong phòng.", g: () => room() + I("🪟", 285, 75, 95) + I("🚪", 80, 118, 150) + I("🪴", 365, 165, 75) + put("🐍", 205, 125, { y: 236, a: "sway" }) },
-    { a: "CHỔI LÔNG GÀ", e: "Cây chổi làm bằng lông lấy từ con gà.", g: () => stage("#a9b8ff") + tube("M98 218 L150 118", "#b06f3c", 11) + `<g class="sway">${[-80, 60, -50, 30, -20, 5].map(r => `<g transform="translate(152 112) rotate(${r + 27})"><g transform="rotate(-45)"><image href="${file("🪶")}" x="-14" y="-92" width="104" height="104"/></g></g>`).join("")}</g>` + put("🐓", 318, 130) },
-    { a: "GỐI ÔM", e: "Đang ôm chiếc gối.", g: () => room("#ffc3d6") + shade(200, 236, 110) + fill("M110 128 Q200 108 290 128 Q312 178 290 230 Q200 246 110 230 Q88 178 110 128 Z", grad("#ffffff", "#c9c4f0")) + path("M124 142 Q200 126 276 142 M124 218 Q200 230 276 218", "#b3acdf", 3, "none", 'stroke-dasharray="7 8"')
-        + I("😴", 200, 78, 110, { a: "pulse" }) + tube("M150 108 Q92 160 172 186", "#ffc02e", 21) + tube("M250 108 Q308 165 212 198", "#ffc02e", 21) },
-    { a: "THƯ RÁC", e: "Thư bị bỏ vào thùng rác.", g: () => stage("#9fdccb") + I("✉️", 175, 88, 78, { r: -18, a: "bob" }) + I("✉️", 262, 52, 64, { r: 22, a: "bob" }) + I("✉️", 100, 46, 54, { r: -30, a: "bob" }) + put("🗑️", 205, 150, { y: 236, a: "" }) },
-    { a: "THƯ TAY", e: "Lá thư và bàn tay.", g: () => stage("#ffd166") + put("✉️", 122, 145) + put("✋", 288, 135, { a: "sway" }) },
-    { a: "BÓI CÁ", e: "Thầy bói nhìn quả cầu thấy con cá.", g: () => night("#2b1457", "#8a4bc4") + put("🧙", 92, 160, { y: 236 }) + oval(262, 122, 104, 98, "#c9a5ff", 'opacity=".25" class="pulse"') + shade(262, 236, 80) + I("🔮", 262, 134, 210) + I("🐟", 262, 122, 82, { a: "fly" }) + I("✨", 345, 45, 45, { a: "pulse" }) },
-    { a: "SÂU XA", e: "Con sâu ở tít đằng xa.", g: () => box(0, 0, 400, 250, grad("#5cc4f2", "#e6f8ff")) + puff(90, 32, .8) + puff(310, 38, 1) + fill("M0 98 Q110 72 200 98 T400 92 V250 H0 Z", grad("#9bdb7f", "#48a84f")) + fill("M188 98 Q150 170 40 250 H330 Q250 170 212 98 Z", grad("#f7e2b5", "#d9ac6e")) + path("M200 236 V210 M200 190 V170 M200 154 V140 M200 128 V119", "#fff", 5)
-        + I("🌳", 48, 132, 125) + I("🌳", 352, 112, 85) + I("🌳", 285, 96, 45) + I("🐛", 200, 86, 30, { a: "hop" }) + I("👀", 318, 212, 74, { a: "pulse" }) },
-    { a: "ĐẦU THÚ", e: "Thân người nhưng cái đầu là đầu thú.", g: () => stage("#ffb27a") + shade(200, 238, 48) + I("🧍", 200, 148, 185) + I("🦁", 200, 70, 108, { a: "sway" }) },
-    { a: "CẦU MÂY", e: "Cây cầu làm toàn bằng mây.", g: () => skyOnly() + path("M35 132 Q200 12 365 132", "#c98a4b", 8) + path("M80 104 V145 M138 78 V120 M200 70 V110 M262 78 V120 M320 104 V145", "#a86f36", 6)
-        + [[38, 192], [90, 160], [145, 138], [200, 130], [255, 138], [310, 160], [362, 192]].map(([x, y]) => I("☁️", x, y, 86, { a: "bob" })).join("") + I("🚶", 200, 82, 70, { a: "hop" }) },
-    { a: "BÓNG BẨY", e: "Quả bóng đang được đòn bẩy bẩy lên.", g: () => stage("#8fdca0") + fill("M212 226 L244 172 L276 226 Z", grad("#ff9d5c", "#d8572a")) + `<g class="lever">${tube("M55 134 L352 192", "#c98a4b", 13)}${I("⚽", 88, 92, 88)}</g>` + I("👇", 344, 122, 88, { a: "press" }) + arrow("M165 100 V48", "M148 64 L165 46 L182 64") },
-    { a: "BÁCH HÓA", e: "Bách = một trăm, thêm bông hoa.", g: () => stage("#ffadc9") + word("100", 128, 122, 100, "#7a4fe0") + put("🌸", 298, 145, { a: "spin", y: 200 }) },
-    { a: "NHÀ THƯƠNG", e: "Ngôi nhà đầy tình thương.", g: () => field("#ff9fc0", "#fff0e2") + put("🏠", 200, 190, { y: 232, a: "" }) + I("❤️", 200, 42, 72, { a: "pulse" }) + I("💕", 68, 105, 82, { a: "bob" }) + I("💕", 336, 110, 82, { a: "bob" }) },
-    { a: "HOÀNG THẤT", kind: "Từ Hán Việt", e: "Hoàng = vàng, thất = bảy → số 7 màu vàng.", g: () => stage("#7d5be0") + Array.from({ length: 12 }, (_, i) => fill("M-9 -170 L9 -170 L0 0 Z", "#fff", `opacity=".12" transform="translate(200 120) rotate(${i * 30})"`)).join("") + shade(200, 226, 60) + word("7", 200, 128, 190, "#ffd11f") + I("✨", 305, 65, 60, { a: "pulse" }) + I("✨", 98, 170, 45, { a: "pulse" }) },
-    { a: "TƯỞNG TƯỢNG", e: "Đang tưởng (nghĩ) về con voi (tượng).", g: () => stage("#b7a4ff") + think(262, 90, 118, 78, 100, 185) + I("🐘", 262, 90, 118, { a: "bob" }) + put("🤔", 78, 125, { y: 236 }) },
-    { a: "BÁO MỘNG", e: "Con báo đang nằm mộng (mơ).", g: () => night() + I("🌙", 45, 48, 62, { a: "sway" }) + think(275, 78, 108, 66, 155, 155) + I("🌈", 248, 78, 78) + I("✨", 326, 76, 56, { a: "pulse" }) + put("🐆", 125, 140, { y: 238, a: "pulse" }) + I("💤", 70, 118, 66, { a: "bob" }) },
-    { a: "BẤT BÌNH", e: "Bất = không; cái bình bị gạch bỏ → bất + bình.", g: () => stage("#ffcf9a") + put("🏺", 200, 195, { y: 232, a: "" }) + cross(120, 55, 280, 215) },
-    { a: "MẪU MÃ", e: "Mẫu = mẹ, mã = ngựa.", g: () => stage("#9be0c4") + put("🤱", 112, 150) + put("🐎", 284, 155, { a: "hop" }) },
-    { a: "ĐÀO AO THẢ CÁ", e: "Đào đất làm ao rồi thả cá xuống.", g: () => field() + oval(248, 200, 134, 42, "#8a5a34") + oval(248, 197, 124, 36, grad("#3a9fd6", "#7fdcf7")) + path("M180 200 q14 -7 28 0 M270 212 q14 -7 28 0", "#fff", 3, "none", 'opacity=".6"') + fill("M8 236 Q52 158 104 236 Z", grad("#c98a4b", "#8a5a34")) + I("⛏️", 74, 128, 112, { a: "dig" })
-        + I("🐟", 238, 60, 84, { r: -55, a: "bob" }) + I("🐟", 210, 194, 50, { a: "fly" }) + arrow("M302 72 Q334 100 312 142", "M296 128 L311 144 L328 131") },
-    { a: "CÀ PHÊ", e: "Quả cà và gương mặt đang “phê”.", g: () => stage("#d9b38c") + put("🍅", 120, 145) + put("🥴", 286, 135, { a: "sway" }) },
-
-    // ===== CA DAO, TỤC NGỮ, THÀNH NGỮ =====
-    { a: "ĐÁNH TRỐNG BỎ DÙI", c: "tn", kind: "Thành ngữ", e: "Đánh trống bằng tay, còn dùi thì bỏ vào thùng rác.", g: () => stage("#ffb38f") + drum(112, 138) + I("👊", 112, 84, 88, { a: "press" }) + tube("M292 150 L268 62", "#c98a4b", 10) + tube("M322 150 L350 56", "#c98a4b", 10) + ball(267, 58, 13, 13, "#e0a35f") + ball(351, 52, 13, 13, "#e0a35f") + put("🗑️", 308, 135, { y: 236, a: "" }) },
-    { a: "CƯỠI NGỰA XEM HOA", c: "tn", kind: "Thành ngữ", e: "Vừa cưỡi ngựa vừa ngắm hoa.", g: () => field() + put("🏇", 118, 170, { y: 230, a: "hop", f: 1 }) + I("👀", 232, 88, 66, { a: "pulse" }) + put("🌷", 262, 72, { y: 224, a: "sway" }) + put("🌺", 312, 86, { y: 236, a: "sway" }) + put("🌸", 360, 74, { y: 218, a: "sway" }) + put("🌼", 232, 54, { y: 242, a: "sway" }) },
-    { a: "CHÁY NHÀ RA MẶT CHUỘT", c: "tn", kind: "Thành ngữ", e: "Nhà cháy thì chuột mới ló mặt ra.", g: () => night("#4a1540", "#e0603a") + put("🏠", 135, 180, { y: 236, a: "" }) + I("🔥", 82, 78, 100, { a: "flame" }) + I("🔥", 172, 62, 118, { a: "flame" }) + I("🔥", 52, 180, 74, { a: "flame" }) + arrow("M228 186 H266", "M252 170 L269 186 L252 202", "#ffc22e") + put("🐭", 334, 105, { y: 230, a: "hop" }) },
-    { a: "ẾCH NGỒI ĐÁY GIẾNG", c: "tn", kind: "Thành ngữ", e: "Con ếch ngồi dưới đáy giếng nhìn lên trời.", g: () => box(0, 0, 400, 250, grad("#b98a5e", "#7a4f33")) + box(0, 0, 400, 34, grad("#5cc4f2", "#c4edff")) + fill("M0 26 Q50 14 100 28 V44 H0 Z M300 28 Q350 14 400 26 V44 H300 Z", "#5dbb63") + box(108, 20, 184, 225, grad("#1f2c4d", "#40507c"), 8)
-        + Array.from({ length: 9 }, (_, r) => [92, 292].map((x, k) => block(x + (r % 2 ? (k ? 0 : -8) : (k ? 8 : 0)) - (k ? 6 : 4), 18 + r * 25, 26, 17, "#b8a9a0", 5)).join("")).join("") + fill("M150 24 H250 L278 205 H122 Z", "#fff6c9", 'opacity=".16"') + oval(200, 218, 88, 22, grad("#5ac5ee", "#1f7fbd")) + shade(200, 214, 50) + I("🐸", 200, 172, 108, { a: "bob" }) + puff(200, 22, .7, .9) },
-    { a: "LÁ RỤNG VỀ CỘI", c: "tn", kind: "Thành ngữ", e: "Lá rơi xuống gốc cây (cội).", g: () => box(0, 0, 400, 250, grad("#ffc46b", "#fff0cf")) + fill("M0 202 Q200 184 400 202 V250 H0 Z", grad("#d08a4c", "#8a5230")) + tube("M150 200 Q120 214 84 232 M150 200 V240 M150 200 Q180 214 216 232", "#8a5230", 11) + I("🌳", 150, 106, 215, { n: "tree-autumn" })
-        + [[262, 62], [306, 112], [252, 158]].map(([x, y]) => I("🍂", x, y, 54, { a: "sway" })).join("") + I("🍁", 208, 214, 42, { r: 30 }) + arrow("M352 62 Q372 168 272 212", "M288 196 L270 213 L294 220") },
-    { a: "GẦN MỰC THÌ ĐEN GẦN ĐÈN THÌ SÁNG", c: "tn", kind: "Tục ngữ", e: "Ở cạnh con mực thì tối đen, ở cạnh cái đèn thì sáng.", g: () => box(0, 0, 200, 250, grad("#3a3354", "#0f0b1d")) + box(200, 0, 200, 250, grad("#fffbe0", "#ffd95e", "c")) + oval(335, 95, 72, 72, "#fff", 'opacity=".6" class="pulse"') + I("🦑", 66, 92, 115, { a: "bob" }) + put("🌚", 142, 96, { y: 226 }) + I("💡", 335, 92, 115, { a: "pulse" }) + put("😄", 258, 96, { y: 226 }) },
-    { a: "CÓ CÔNG MÀI SẮT CÓ NGÀY NÊN KIM", c: "tn", kind: "Tục ngữ", e: "Thỏi sắt mài mãi trên đá cũng thành cây kim.", g: () => stage("#9fc7ea") + shade(104, 232, 90) + block(24, 184, 160, 40, "#a39c96", 10) + `<g class="grind">${block(40, 146, 128, 32, "#5f6b80", 6)}${I("✊", 104, 106, 92)}</g>` + arrow("M208 140 H256", "M241 123 L259 140 L241 157") + I("🪡", 330, 128, 130, { a: "sway" }) + I("✨", 368, 58, 48, { a: "pulse" }) },
-    { a: "ĂN QUẢ NHỚ KẺ TRỒNG CÂY", c: "tn", kind: "Tục ngữ", e: "Đang ăn quả mà nghĩ tới người trồng cây.", g: () => field() + think(264, 86, 126, 78, 90, 180) + I("👨‍🌾", 218, 88, 100) + I("🌳", 318, 84, 110, { a: "sway" }) + put("😋", 72, 118, { y: 236 }) + put("🍎", 146, 62, { y: 240 }) },
-    { a: "CÁ LỚN NUỐT CÁ BÉ", c: "tn", kind: "Tục ngữ", e: "Con cá to đang đuổi nuốt con cá nhỏ.", g: () => sea() + I("🐟", 140, 122, 225, { f: 1, a: "fly" }) + I("🐠", 330, 128, 62, { f: 1, a: "shake" }) + I("💦", 374, 92, 36, { a: "pulse" }) },
-    { a: "NƯỚC MẮT CÁ SẤU", c: "tn", kind: "Thành ngữ", e: "Con cá sấu đang rơi nước mắt.", g: () => field("#7fc9e8", "#e9fbe9") + shade(215, 236, 80) + I("🐊", 215, 128, 215) + I("💧", 118, 122, 48, { a: "drip", d: 0 }) + I("💧", 88, 138, 40, { a: "drip", d: -.8 }) + I("💧", 146, 146, 36, { a: "drip", d: -1.4 }) + oval(112, 232, 74, 11, grad("#a5e6ff", "#3aa5dd")) },
-    { a: "ĐẦU VOI ĐUÔI CHUỘT", c: "tn", kind: "Thành ngữ", e: "Phía đầu là con voi, phía đuôi lại là con chuột.", g: () => stage("#c4b5ff") + shade(128, 226, 82) + tube("M196 128 Q232 92 246 140 T300 132", "#ff9ab5", 12) + I("🐘", 122, 128, 215) + put("🐁", 336, 96, { y: 180, a: "shake" }) },
-    { a: "KIẾN THA LÂU CŨNG ĐẦY TỔ", c: "tn", kind: "Tục ngữ", e: "Đàn kiến tha mồi, lâu dần cũng đầy tổ.", g: () => field("#ffc87a", "#fff4d6") + fill("M236 232 Q276 72 322 70 Q368 72 398 232 Z", grad("#d99a5b", "#8a5230")) + oval(318, 178, 44, 40, "#4a2a18") + I("🍞", 298, 186, 46) + I("🍪", 338, 188, 44) + I("🍎", 318, 160, 42)
-        + [46, 116, 186].map((x, i) => shade(x, 230, 25) + I("🐜", x, 206, 62, { f: 1, a: "hop", d: -i * .3 }) + I(["🍪", "🍞", "🍎"][i], x, 162, 38, { a: "hop", d: -i * .3 })).join("") + I("⏳", 46, 62, 74, { a: "sway" }) + arrow("M98 84 H196", "M180 67 L199 84 L180 101") },
-    { a: "MỘT CON NGỰA ĐAU CẢ TÀU BỎ CỎ", c: "tn", kind: "Tục ngữ", e: "Một con ngựa ốm, cả chuồng (tàu ngựa) không ăn cỏ.", g: () => stage("#f0c48a") + box(0, 0, 400, 16, "#b06f3c") + path("M150 16 V138 M400 16 V138", "#b06f3c", 9) + I("🐴", 74, 122, 122, { a: "sway" }) + I("🤕", 118, 56, 62, { a: "pulse" }) + [205, 278, 351].map(x => I("🐴", x, 92, 82) + I("😢", x + 20, 44, 38, { a: "bob" })).join("")
-        + [232, 280, 328].map(x => I("🌿", x, 196, 78)).join("") + cross(236, 162, 324, 230) },
-    { a: "NƯỚC CHẢY ĐÁ MÒN", c: "tn", kind: "Tục ngữ", e: "Nước nhỏ mãi, tảng đá cũng mòn lõm.", g: () => field() + shade(200, 236, 150) + fill("M44 236 Q38 142 98 126 Q152 112 172 160 Q200 196 228 160 Q250 112 304 128 Q362 142 356 236 Z", grad("#d3d0dc", "#7d7890")) + path("M72 160 Q84 142 108 140 M292 140 Q316 142 328 160", "#fff", 6, "none", 'opacity=".5"') + path("M90 196 l26 10 M286 192 l26 -8 M150 216 l24 -6", "#6b6680", 4) + oval(200, 172, 26, 9, "#4fc3f0") + [0, -.5, -1].map((d, i) => I("💧", 200, 34 + i * 40, 52, { a: "drip", d })).join("") + I("💦", 236, 146, 40, { a: "pulse" }) },
-    { a: "CÔNG CHA NHƯ NÚI THÁI SƠN", c: "tn", kind: "Ca dao", e: "Công ơn của cha lớn như quả núi (núi Thái Sơn).", g: () => field() + put("👨", 72, 118, { y: 206 }) + put("👧", 112, 72, { y: 238 }) + word("=", 186, 130, 84, "#ff5d5d") + shade(302, 226, 88) + I("🏔️", 302, 136, 200) },
-    { a: "BẦU ƠI THƯƠNG LẤY BÍ CÙNG", c: "tn", kind: "Ca dao", e: "Quả bầu thương quả bí.", g: () => field("#ffb7a8", "#fff4e0") + path("M0 16 H400", "#b06f3c", 12) + path("M20 18 Q40 44 60 18 T110 18 M260 18 Q290 46 320 18 T380 18", "#5dbb63", 6) + I("🍃", 40, 34, 40) + I("🍃", 345, 34, 40) + gourd(98, 160) + face(98, 172) + pumpkin(302, 172) + face(302, 172) + I("❤️", 200, 116, 82, { a: "pulse" }) },
-
-    // ===== CÂU NÓI HOT TREND =====
-    { a: "ÉT Ô ÉT", c: "tr", e: "Cách đọc vui của tín hiệu cầu cứu S.O.S.", g: () => stage("#ff9c9c") + I("🆘", 200, 104, 160, { a: "pulse" }) + put("😱", 66, 108, { y: 236, a: "shake" }) + put("🙋", 336, 118, { y: 236, a: "sway" }) },
-    { a: "CƠM CHÓ", c: "tr", e: "Bát cơm và chú chó: cảnh người độc thân phải xem cặp đôi tình tứ.", g: () => stage("#ffb0c8") + put("🍚", 118, 140) + put("🐶", 284, 145, { a: "sway" }) + I("💕", 202, 56, 56, { a: "bob" }) },
-    { a: "U LÀ TRỜI", c: "tr", e: "Chữ U = (là) bầu trời.", g: () => skyOnly() + word("U", 78, 124, 135, "#ff5d5d") + word("=", 176, 126, 84, "#7a4fe0") + I("☀️", 312, 86, 118, { a: "spin" }) + I("☁️", 276, 148, 108, { a: "bob" }) + I("☁️", 346, 166, 90, { a: "bob" }) },
-    { a: "CÁ MẬP CẮN CÁP", c: "tr", e: "Cá mập cắn đứt cáp quang: câu đùa mỗi khi mạng chậm.", g: () => sea() + tube("M-5 212 Q70 176 122 194", "#3b3f52", 15) + tube("M214 192 Q310 172 405 216", "#3b3f52", 15) + path("M122 194 l15 -11 M122 194 l18 1 M122 194 l13 13 M214 192 l-14 -12 M214 192 l-18 2 M214 192 l-12 13", "#ffc22e", 4) + I("🦈", 188, 98, 190, { a: "fly" }) + I("⚡", 168, 196, 58, { a: "pulse" }) + I("📵", 348, 60, 78, { a: "sway" }) },
-    { a: "CÒN CÁI NỊT", c: "tr", e: "Tiền bay hết, chỉ còn lại sợi dây nịt (dây thun).", g: () => stage("#9be0b0") + I("💸", 72, 62, 84, { a: "bob" }) + I("💸", 186, 42, 72, { a: "bob" }) + I("💸", 312, 58, 88, { a: "bob" }) + put("👛", 72, 105, { y: 232, a: "" }) + shade(212, 218, 74) + oval(212, 192, 68, 29, "none", `stroke="${dark("#ff8a3c", .3)}" stroke-width="13" transform="translate(0 4)"`) + oval(212, 192, 68, 29, "none", 'stroke="#ff8a3c" stroke-width="12"') + path("M150 184 Q212 148 270 182", "#ffd0a6", 4) + put("😭", 344, 98, { y: 234, a: "shake" }) },
-    { a: "ĐỈNH NÓC KỊCH TRẦN", c: "tr", e: "Đứng trên đỉnh nóc nhà, bay kịch lên trần.", g: () => box(0, 0, 400, 250, grad("#5cc4f2", "#dff6ff")) + puff(42, 60, .7) + fill("M0 214 Q100 196 200 214 V250 H0 Z", grad("#83d166", "#48a84f")) + I("🏠", 100, 164, 150) + I("🧍", 98, 62, 80, { a: "hop" }) + box(200, 0, 200, 250, grad("#fff2d6", "#ffc98a")) + box(200, 218, 200, 32, grad("#d99a5b", "#b06f3c")) + block(200, -6, 200, 30, "#b06f3c", 0) + box(196, 0, 8, 250, "#fff") + I("🎈", 300, 86, 118, { a: "press" }) + path("M238 48 L224 62 M362 48 L376 62 M250 34 L234 36 M350 34 L366 36", "#ff5d5d", 6) + arrow("M300 206 V164", "M284 178 L300 161 L316 178") },
-    { a: "HẾT NƯỚC CHẤM", c: "tr", e: "Bát nước chấm đã cạn sạch: khen món ăn hoặc ai đó “hết chỗ chê”.", g: () => stage("#ffcb7d") + I("🥟", 90, 78, 104, { a: "bob" }) + I("🥢", 178, 74, 88, { a: "sway" }) + arrow("M116 142 Q150 174 186 174", "M172 158 L190 175 L172 190") + shade(292, 232, 74) + fill("M208 158 Q214 228 292 230 Q370 228 376 158 Z", grad("#6fa8ff", "#2f5fc4", "h")) + oval(292, 158, 85, 27, "#dbe8ff") + oval(292, 161, 74, 21, grad("#b9c8e8", "#f4f8ff")) + word("0%", 292, 92, 50, "#ff5d5d", "pulse") },
-    { a: "CHỮA LÀNH", c: "tr", e: "Trái tim được chăm chữa cho lành.", g: () => stage("#8fe0cf") + put("👩‍⚕️", 84, 160, { y: 236 }) + `<g class="pulse">${I("❤️", 256, 122, 190)}${I("🩹", 258, 112, 96)}</g>` + I("✨", 362, 52, 58, { a: "pulse" }) },
-    { a: "THẢ THÍNH", c: "tr", e: "Thả mồi tình yêu xuống cho “cá” cắn câu.", g: () => box(0, 0, 400, 250, grad("#ffb3c9", "#fff0e6")) + puff(320, 40, .9) + water(116) + tube("M12 104 L232 20", "#b06f3c", 10) + path("M232 20 V142", "#fff", 3) + `<g class="bob">${I("❤️", 232, 164, 60)}</g>` + I("🐟", 112, 196, 92, { f: 1, a: "fly" }) + I("😍", 112, 138, 46, { a: "bob" }) + I("🐠", 334, 192, 84, { a: "fly" }) + I("😍", 334, 138, 46, { a: "bob" }) },
-    { a: "TRẺ TRÂU", c: "tr", e: "Em bé (trẻ) và con trâu.", g: () => field() + put("👶", 108, 128, { y: 224 }) + put("🐃", 278, 170, { y: 230 }) },
-    { a: "CÚ ĐÊM", c: "tr", e: "Con cú giữa trời đêm: người hay thức khuya.", g: () => night() + I("🌙", 326, 66, 98, { a: "sway" }) + tube("M20 214 Q180 196 330 212", "#8a5230", 15) + I("🍃", 312, 200, 44) + I("🦉", 172, 130, 165, { a: "bob" }) },
-    { a: "TRÀ XANH", c: "tr", e: "Tách trà màu xanh.", g: () => stage("#a9e08a") + shade(196, 230, 100) + tube("M268 142 Q326 140 314 178 Q302 206 256 200", "#ffffff", 14) + fill("M112 128 Q116 226 196 228 Q276 226 280 128 Z", grad("#ffffff", "#bfe3c2", "h")) + oval(196, 128, 84, 25, "#fff") + oval(196, 130, 74, 19, grad("#8fd94a", "#3f9e35")) + oval(172, 126, 22, 5, "#fff", 'opacity=".4"') + `<g class="bob" opacity=".75">${path("M168 92 q-12 -18 0 -34 M200 86 q-12 -18 0 -36 M232 92 q-12 -18 0 -34", "#fff", 8)}</g>` + I("🍃", 62, 84, 88, { a: "sway" }) + I("🍃", 350, 78, 80, { a: "sway", f: 1 }) },
-    { a: "NÉM ĐÁ", c: "tr", e: "Mọi người thi nhau ném đá: chê bai, chỉ trích trên mạng.", g: () => stage("#c3bfe0") + put("😠", 60, 96, { y: 124, a: "shake" }) + put("😡", 66, 104, { y: 234, a: "shake" }) + [[146, 62, 46], [196, 104, 58], [150, 168, 52], [218, 178, 44]].map(([x, y, s], i) => path(`M${x - s} ${y} h${s * .4} M${x - s * .9} ${y + 11} h${s * .3}`, "#fff", 4) + I("🪨", x, y, s, { a: "throw", d: -i * .4 })).join("") + shade(322, 236, 58) + I("📱", 322, 128, 190) + I("😵", 322, 122, 76, { a: "shake" }) },
-
-    // ===== TÊN BÀI HÁT =====
-    { a: "TRỐNG CƠM", c: "bh", e: "Cái trống và bát cơm.", g: () => stage("#ffd166") + put("🥁", 116, 150, { a: "shake" }) + put("🍚", 286, 140) },
-    { a: "BA NGỌN NẾN LUNG LINH", c: "bh", e: "Ba ngọn nến đang tỏa sáng lung linh.", g: () => night("#2a1147", "#8a3f7a") + [90, 200, 310].map((x, i) => oval(x, 92, 58, 62, "#ffcf5c", `opacity=".3" class="pulse" style="animation-delay:${-i * .6}s"`) + shade(x, 228, 40) + I("🕯️", x, 148, 160)).join("") + [[145, 55], [255, 48], [370, 62], [32, 60]].map(([x, y]) => I("✨", x, y, 46, { a: "pulse" })).join("") },
-    { a: "CHIẾC KHĂN GIÓ ẤM", c: "bh", e: "Chiếc khăn + gió + hơi ấm.", g: () => stage("#a5d8ff") + put("🧣", 78, 128, { a: "sway" }) + put("🌬️", 206, 120, { a: "fly" }) + put("🔥", 332, 120, { a: "flame" }) },
-    { a: "HAI CON THẰN LẰN CON", c: "bh", e: "Hai con thằn lằn bé con.", g: () => box(0, 0, 400, 250, grad("#fff0c9", "#f5c886")) + [[0, 0], [100, 0], [200, 0], [300, 0], [-50, 62], [50, 62], [150, 62], [250, 62], [350, 62], [0, 124], [100, 124], [200, 124], [300, 124], [-50, 186], [50, 186], [150, 186], [250, 186], [350, 186]].map(([x, y]) => box(x + 3, y + 3, 94, 56, "#fff", 8, 'opacity=".28"')).join("") + I("🦎", 116, 142, 150, { a: "sway" }) + I("🦎", 286, 142, 150, { a: "sway", f: 1 }) + I("🍼", 62, 58, 62, { a: "bob" }) + I("🍼", 340, 58, 62, { a: "bob", f: 1 }) },
-    { a: "KÌA CON BƯỚM VÀNG", c: "bh", e: "Tay chỉ “kìa”, con bướm màu vàng.", g: () => field() + I("👉", 82, 130, 120, { a: "nudge" }) + I("🦋", 278, 108, 165, { n: "butterfly-yellow", a: "flap" }) + put("🌷", 218, 56, { y: 236, a: "sway" }) + put("🌼", 350, 62, { y: 236, a: "sway" }) },
-    { a: "MỘT CON VỊT", c: "bh", e: "Số 1 và con vịt.", g: () => box(0, 0, 400, 250, grad("#8fdcf5", "#f0fcff")) + puff(330, 42, .9) + water(172) + word("1", 92, 116, 140, "#ff5d5d") + oval(266, 206, 78, 11, "#fff", 'opacity=".4"') + I("🦆", 264, 138, 172, { a: "bob" }) },
-    { a: "CHIẾC ĐÈN ÔNG SAO", c: "bh", e: "Chiếc đèn lồng hình ngôi sao năm cánh.", g: () => night() + I("🌕", 344, 56, 82) + oval(196, 106, 122, 116, "#ffcf5c", 'opacity=".22" class="pulse"') + tube("M196 200 V252", "#c98a4b", 10) + `<g class="sway"><circle cx="196" cy="108" r="93" fill="none" stroke="#ffd45e" stroke-width="7"/>${[0, 72, 144, 216, 288].map(r => `<g transform="rotate(${r} 196 108)">${fill("M196 16 L196 108 L175 79 Z", "#ff7a66")}${fill("M196 16 L196 108 L217 79 Z", "#d42a35")}</g>`).join("")}${path("M196 16 L217 79 L284 81 L231 120 L250 183 L196 146 L142 183 L161 120 L108 81 L175 79 Z", "#ffe08a", 5)}${oval(196, 108, 25, 25, "#ffe9a0", 'opacity=".9"')}</g>` + put("👧", 60, 96, { y: 240 }) },
-    { a: "BÈO DẠT MÂY TRÔI", c: "bh", e: "Bèo dạt trên nước, mây trôi trên trời.", g: () => box(0, 0, 400, 250, grad("#5cc4f2", "#e6f8ff")) + water(136) + I("☁️", 84, 62, 120, { a: "fly" }) + I("☁️", 196, 78, 92, { a: "fly" }) + arrow("M268 66 H350", "M334 49 L353 66 L334 83", "#7a4fe0")
-        + `<g class="fly">${[[52, 186], [92, 206], [126, 180], [164, 204], [200, 184], [74, 226], [140, 228]].map(([x, y], i) => oval(x + 2, y + 5, 25, 11, "#0f4f7a", 'opacity=".3"') + ball(x, y, 25, 12, "#5dbb4b") + path(`M${x} ${y} l15 -5`, "#c8f0a5", 3) + (i % 3 ? "" : oval(x - 6, y - 6, 7, 6, "#e6a5f0"))).join("")}</g>` + arrow("M262 200 H346", "M330 183 L349 200 L330 217", "#7a4fe0") },
-    { a: "ĐƯỜNG ĐẾN NGÀY VINH QUANG", c: "bh", e: "Con đường dẫn đến ngày đoạt cúp vinh quang.", g: () => box(0, 0, 400, 250, grad("#ff9d5c", "#fff0b8")) + Array.from({ length: 11 }, (_, i) => fill("M-7 -230 L7 -230 L0 0 Z", "#fff", `opacity=".3" transform="translate(200 122) rotate(${-90 + i * 18})"`)).join("") + fill("M0 146 Q100 116 200 136 T400 142 V250 H0 Z", grad("#a5dd6d", "#48a84f")) + fill("M182 136 Q150 190 62 250 H338 Q250 190 218 136 Z", grad("#a39cb5", "#6b6480")) + path("M200 244 V218 M200 200 V182 M200 168 V154", "#fff", 6) + I("🏆", 200, 82, 128, { a: "pulse" }) + I("📅", 338, 82, 84, { a: "bob" }) + shade(118, 240, 28) + I("🏃", 118, 196, 92, { a: "hop" }) },
-    { a: "CƠN MƯA NGANG QUA", c: "bh", e: "Đám mưa đang đi ngang qua.", g: () => field("#7d9cc4", "#dbe8f5") + put("🏠", 326, 96, { y: 232, a: "" }) + put("🌳", 248, 80, { y: 226, a: "" }) + `<g class="fly">${path("M12 76 H40 M4 102 H36 M14 128 H42", "#fff", 6)}${I("🌧️", 124, 106, 165)}</g>` + arrow("M226 88 H340", "M320 68 L344 88 L320 108", "#4f7be0") },
-    { a: "NHẬT KÝ CỦA MẸ", c: "bh", e: "Cuốn nhật ký của người mẹ.", g: () => stage("#ffb5b5") + put("📔", 106, 150, { a: "" }) + I("✍️", 178, 172, 82, { a: "shake" }) + put("🤱", 300, 155) },
-    { a: "VỢ NGƯỜI TA", c: "bh", e: "Cô dâu nay đã là vợ của người khác.", g: () => stage("#e3b5f5") + I("💒", 340, 70, 104) + put("👰", 172, 145, { y: 206 }) + put("🤵", 262, 145, { y: 206 }) + I("❤️", 217, 40, 44, { a: "pulse" }) + put("😭", 62, 98, { y: 238, a: "shake" }) + I("💔", 62, 112, 48, { a: "bob" }) },
-    { a: "NƠI NÀY CÓ ANH", c: "bh", e: "Ghim đúng “nơi này”, ở đó có một chàng trai.", g: () => box(0, 0, 400, 250, "#bfe8a8") + fill("M250 0 H400 V110 Q300 130 250 0 Z", "#8fd6f5") + box(20, 20, 70, 44, "#a5da8c", 10) + box(20, 178, 84, 54, "#ffe0a8", 10) + box(330, 160, 60, 70, "#ffe0a8", 10) + path("M-10 150 Q200 170 410 128 M118 -10 Q100 120 160 260 M260 260 L250 -10", "#e8dcc4", 26) + path("M-10 150 Q200 170 410 128 M118 -10 Q100 120 160 260 M260 260 L250 -10", "#fff", 20) + shade(130, 166, 30) + I("📍", 134, 102, 142, { a: "hop" }) + put("👦", 284, 145, { y: 212 }) },
-    { a: "CẢ NHÀ THƯƠNG NHAU", c: "bh", e: "Cả gia đình yêu thương nhau.", g: () => room("#ffc9b0") + tube("M36 98 L200 18 L364 98", "#e8553d", 17) + I("❤️", 200, 62, 56, { a: "pulse" }) + put("👨", 142, 104, { y: 192 }) + put("👩", 256, 104, { y: 192 }) + put("👧", 160, 74, { y: 238 }) + put("👦", 238, 74, { y: 238 }) + I("❤️", 62, 150, 62, { a: "bob" }) + I("❤️", 340, 150, 62, { a: "bob" }) },
-
-    // ===== TÊN PHIM =====
-    { a: "VUA SƯ TỬ", c: "ph", e: "Con sư tử đội vương miện của vua.", g: () => box(0, 0, 400, 250, grad("#ff8f4a", "#ffe08a")) + oval(200, 150, 110, 110, "#fff3b8", 'opacity=".6"') + fill("M0 210 Q200 176 400 210 V250 H0 Z", grad("#e0a050", "#a8642f")) + `<g class="bob">${I("🦁", 200, 150, 170)}${I("👑", 200, 54, 92)}</g>` + put("🌿", 52, 74, { y: 238, a: "sway" }) + put("🌿", 350, 74, { y: 238, a: "sway" }) },
-    { a: "NỮ HOÀNG BĂNG GIÁ", c: "ph", e: "Nữ hoàng giữa băng tuyết.", g: () => box(0, 0, 400, 250, grad("#5aa5ea", "#e3f6ff")) + fill("M0 170 L60 100 L110 160 L165 80 L240 165 L300 92 L400 180 V250 H0 Z", "#bfe3fa") + fill("M0 208 Q200 180 400 208 V250 H0 Z", grad("#ffffff", "#bfe0f7")) + put("👸", 200, 175, { y: 236 }) + I("❄️", 66, 70, 84, { a: "spin" }) + I("❄️", 338, 72, 84, { a: "spin" }) + put("🧊", 72, 78, { y: 236, a: "" }) + put("🧊", 332, 78, { y: 236, a: "" }) },
-    { a: "NGƯỜI NHỆN", c: "ph", e: "Người + con nhện.", g: () => stage("#9fb0ea") + `<g opacity=".65">${path("M400 0 L250 130 M400 0 L290 170 M400 0 L345 190 M400 0 L240 70 M400 0 L238 20 M340 0 Q345 45 400 60 M290 0 Q300 90 400 115 M240 6 Q258 130 368 172", "#fff", 3)}</g>` + put("🧍", 110, 175, { y: 230 }) + I("🕷️", 292, 128, 140, { a: "bob" }) },
-    { a: "NGƯỜI DƠI", c: "ph", e: "Người + con dơi.", g: () => night() + I("🌕", 292, 94, 160) + put("🧍", 104, 175, { y: 236 }) + I("🦇", 286, 110, 150, { a: "flap" }) },
-    { a: "BỐ GIÀ", c: "ph", e: "Người bố theo năm tháng đã già đi.", g: () => stage("#f5c08a") + put("👨", 76, 126, { y: 200 }) + put("👦", 126, 74, { y: 234 }) + I("⏳", 202, 62, 72, { a: "sway" }) + arrow("M178 134 H224", "M209 117 L227 134 L209 151") + put("👴", 316, 145, { y: 216 }) },
-    { a: "MẮT BIẾC", c: "ph", e: "Đôi mắt màu xanh biếc.", g: () => stage("#ffd3b8") + oval(200, 140, 172, 84, "#2a1040", 'opacity=".12"') + fill("M36 130 Q200 -16 364 130 Q200 268 36 130 Z", grad("#ffffff", "#dbe6f7")) + `<g class="look">${ball(200, 126, 64, 64, "#1fa5e8")}${Array.from({ length: 16 }, (_, i) => path("M200 74 V94", "#bff0ff", 3, "none", `opacity=".7" transform="rotate(${i * 22.5} 200 126)"`)).join("")}${oval(200, 126, 29, 29, "#0d1a33")}${oval(222, 102, 14, 14, "#fff")}${oval(180, 148, 7, 7, "#fff", 'opacity=".8"')}</g>` + path("M36 130 Q200 -16 364 130", "#4a2436", 13) + path("M36 130 Q200 268 364 130", "#b06a6a", 5) + path("M72 98 L46 70 M118 66 L100 34 M170 48 L164 14 M230 48 L236 14 M282 66 L300 34 M328 98 L354 70", "#4a2436", 9) },
-    { a: "MƯA ĐỎ", c: "ph", e: "Cơn mưa có màu đỏ.", g: () => box(0, 0, 400, 250, grad("#5b5470", "#e8b0a5")) + fill("M0 226 Q200 206 400 226 V250 H0 Z", grad("#a03a44", "#6b1f30")) + [[78, 0], [128, -.5], [178, -.2], [228, -.9], [278, -.4], [328, -.7], [102, -1.1], [153, -1.4], [203, -1.2], [253, -.1], [303, -1.3]].map(([x, d], i) => I("", x, i > 5 ? 180 : 142, 40, { ...RED, a: "drip", d })).join("") + I("☁️", 136, 72, 170, { a: "bob" }) + I("☁️", 262, 68, 185, { a: "bob" }) },
-    { a: "LẬT MẶT", c: "ph", e: "Khuôn mặt bị lật từ hiền sang dữ.", g: () => stage("#c9a5f5") + put("😇", 92, 145, { y: 200 }) + put("😈", 308, 145, { y: 200 }) + arrow("M158 74 Q200 34 242 72", "M220 72 L245 76 L246 51") + arrow("M242 190 Q200 228 158 192", "M180 192 L155 188 L154 213", "#7a4fe0") },
-    { a: "TIỆC TRĂNG MÁU", c: "ph", e: "Bữa tiệc dưới vầng trăng đỏ như máu.", g: () => night("#1c0f38", "#6b2350") + oval(296, 78, 92, 92, "#ff4040", 'opacity=".2" class="pulse"') + I("", 296, 76, 146, { n: "moon-red" }) + [[262, 0], [298, -.7], [330, -1.2]].map(([x, d]) => I("", x, 150, 26, { ...RED, a: "drip", d })).join("") + oval(152, 224, 150, 30, "#7a4023") + oval(152, 216, 150, 30, grad("#e0a35f", "#b06f3c")) + I("🥂", 72, 164, 92, { a: "sway" }) + I("🍗", 150, 180, 76) + I("🍷", 222, 164, 86) + I("🎉", 60, 62, 88, { a: "shake" }) },
-    { a: "TÔI THẤY HOA VÀNG TRÊN CỎ XANH", c: "ph", e: "Tôi nhìn thấy những bông hoa vàng trên thảm cỏ xanh.", g: () => field() + put("🙋", 74, 145, { y: 234, a: "sway" }) + I("👀", 172, 84, 76, { a: "pulse" }) + [[178, 196], [226, 222], [262, 190], [302, 218], [338, 188], [374, 222]].map(([x, y], i) => `<g class="sway" style="animation-delay:${-i * .4}s">${tube(`M${x} ${y} V${y + 26}`, "#48a84f", 5)}${[0, 60, 120, 180, 240, 300].map(r => `<g transform="rotate(${r} ${x} ${y})">${ball(x, y - 14, 8, 12, "#ffc91f")}</g>`).join("")}${ball(x, y, 8, 8, "#e8821e")}</g>`).join("") },
-    { a: "CUA LẠI VỢ BẦU", c: "ph", e: "Con cua quay lại bên người vợ đang mang bầu.", g: () => stage("#ffb8a0") + put("🦀", 98, 150, { a: "shake" }) + put("🤰", 312, 170, { y: 226 }) + arrow("M120 66 Q200 14 262 62", "M240 62 L265 66 L267 41") + I("💍", 206, 106, 74, { a: "pulse" }) },
-    { a: "VỀ NHÀ ĐI CON", c: "ph", e: "Gọi con quay về nhà.", g: () => field("#ffab7a", "#fff2cf") + put("🏠", 108, 180, { y: 222, a: "" }) + put("👨", 196, 78, { y: 234 }) + I("👋", 238, 156, 52, { a: "sway" }) + put("👧", 342, 104, { y: 236, a: "hop" }) + arrow("M330 92 H232", "M250 73 L228 92 L250 111") },
-    { a: "ĐẤT RỪNG PHƯƠNG NAM", c: "ph", e: "Đất rừng, kim la bàn chỉ về phương Nam.", g: () => field() + fill("M0 214 Q200 196 400 214 V250 H0 Z", grad("#d99a5b", "#8a5230")) + [[36, 130], [208, 120], [84, 150], [148, 145]].map(([x, s]) => put("🌳", x, s, { y: 222, a: "" })).join("") + compass(310, 118, 70) },
-
-    // ===== BỘ BỔ SUNG THÁNG 12/2026 =====
-    { a: "LÒ VI SÓNG", c: "tr", e: "Lò + vi (vi khuẩn) + sóng: từ lóng chỉ cặp đôi chia tay rồi lại quay lại, như hâm nóng món cũ.", g: () => stage("#ffd08a") + kiln(78) + shade(204, 214, 40) + `<g class="bob">${I("🦠", 204, 146, 122)}${face(204, 142)}</g>` + put("🌊", 326, 132, { a: "fly" }) },
-    { a: "CẢNH BÁO CÓ HÁT", c: "tr", e: "Chậu cảnh + con báo + đang hát: lời rào trước vui khi sắp cất giọng.", g: () => stage("#c79bff") + fill("M0 0 H74 Q58 90 18 178 H0 Z M400 0 H326 Q342 90 382 178 H400 Z", grad("#ff6b6b", "#b3203a")) + I("🌿", 128, 122, 92, { a: "sway", f: 1 }) + I("🌿", 276, 122, 92, { a: "sway" }) + I("🐆", 202, 108, 156, { a: "bob" }) + pot(202, 234, 148) + I("🎤", 100, 164, 82, { a: "shake", f: 1 }) + I("🎶", 98, 52, 66, { a: "bob" }) + I("🎵", 312, 50, 52, { a: "bob" }) },
-    { a: "DỰ ÁN MA", c: "tr", e: "Dự án do con ma làm chủ: kế hoạch nói mãi mà không bao giờ làm.", g: () => night("#2b2a6e", "#c98ad0") + block(26, 108, 92, 112, "#b7aec8", 4) + [0, 1, 2].map(r => [0, 1, 2].map(c => box(36 + c * 27, 120 + r * 32, 17, 20, r === 0 && c === 2 ? "#ffd45e" : "#4a3f73", 2)).join("")).join("") + path("M36 104 V84 M62 104 V78 M88 104 V88 M108 104 V80", "#8d84a8", 5) + I("🏗️", 332, 138, 175) + shade(204, 232, 52)
-        + `<g class="bob">${I("👻", 204, 146, 152)}${I("⛑️", 202, 74, 82)}<g transform="rotate(-8 212 190)">${block(170, 168, 84, 48, "#3f82e8", 5)}${path("M180 206 V186 L200 176 L220 186 V206 Z M230 180 H244 M230 192 H244 M230 204 H244", "#fff", 3)}</g></g>` },
-    { a: "CÔNG CHÚA PHÒNG TRỌ", c: "tr", e: "Cô công chúa sống trong căn phòng trọ nhỏ.", g: () => room("#bfe0d0") + path("M0 42 Q200 64 400 38", "#fff", 4) + I("👕", 62, 78, 66, { a: "sway" }) + I("👗", 128, 84, 72, { a: "sway" }) + I("🧦", 296, 78, 54, { a: "sway" }) + I("👖", 350, 80, 68, { a: "sway" }) + put("🛏️", 338, 132, { y: 226, a: "" }) + put("🍜", 66, 92, { y: 236 }) + put("👸", 204, 168, { y: 236 }) },
-    { a: "HỒI CHIỀU TRỜI MƯA", c: "tr", e: "Quay lại (hồi) buổi chiều + trời đang mưa.", g: () => box(0, 0, 200, 250, grad("#ff8f5a", "#ffe2a0")) + ball(100, 130, 48, 48, "#ffc22e") + fill("M0 178 L52 118 L100 168 L142 124 L200 180 V250 H0 Z", grad("#a05a8a", "#5e2f6b")) + arrow("M158 92 A58 52 0 0 0 44 84", "M30 58 L42 88 L72 74", "#7a4fe0", "sway") + box(200, 0, 200, 250, grad("#5f789f", "#c3d3e6")) + box(200, 216, 200, 34, "#6f86a8") + box(196, 0, 8, 250, "#fff") + [[232, 0], [262, -.6], [338, -.3], [368, -.9]].map(([x, d]) => I("💧", x, 150, 32, { a: "drip", d })).join("") + I("🌧️", 300, 62, 130, { a: "bob" }) + shade(300, 230, 36) + I("🧍", 300, 184, 98) + I("☂️", 306, 140, 98, { a: "sway" }) },
-    { a: "TRÁI TIM CƠ BẮP", c: "tr", e: "Trái tim + quân cơ + bắp ngô: trào lưu gồng bắp tay tạo hình trái tim.", g: () => stage("#ffd98a") + put("❤️", 72, 122, { a: "pulse" }) + shade(196, 214, 44) + `<g class="sway">${block(152, 82, 88, 124, "#f4f0ff", 12)}<text x="168" y="108" text-anchor="middle" font-weight="700" font-size="24" fill="#e8283c">A</text>${I("❤️", 196, 146, 62)}</g>` + put("🌽", 324, 132) + I("💪", 278, 128, 56, { a: "press" }) + I("💪", 370, 128, 56, { a: "press", f: 1 }) },
-    { a: "HÚT CHÂN KHÔNG", c: "tr", e: "Máy hút + bàn chân + số không.", g: () => stage("#a5dff0") + shade(74, 222, 58) + `<g class="shake">${fill("M22 214 V160 Q22 116 74 116 Q126 116 126 160 V214 Z", grad("#ff7a66", "#b8232f"))}${oval(52, 214, 15, 15, "#3b2350")}${oval(100, 214, 15, 15, "#3b2350")}${oval(74, 160, 26, 26, "#ffd9d0")}${oval(74, 160, 16, 16, "#7a1f2a")}</g>` + tube("M74 118 Q78 38 142 58 Q176 70 178 104", "#6b7390", 14) + fill("M152 104 H204 L216 128 H140 Z", grad("#ffd45e", "#e8921e")) + lines("M150 140 v10", "M178 138 v12", "M206 140 v10") + put("🦶", 184, 82, { y: 224, a: "shake" }) + shade(324, 214, 44) + word("0", 324, 138, 146, "#7a4fe0") },
-
-    { a: "KHÔNG BUÔNG", c: "bh", e: "Số không bị gió kéo đi mà bàn tay vẫn không chịu buông.", g: () => skyOnly() + path("M262 146 Q220 160 180 170 T100 202", "#fff", 5) + `<g class="fly">${word("0", 282, 90, 136, "#ff5d5d", "")}${fill("M262 142 l-14 14 l20 4 Z", "#c22f3f")}</g>` + I("💨", 150, 74, 92, { a: "fly", f: 1 }) + I("💨", 366, 178, 54, { a: "fly", f: 1 }) + tube("M-10 262 L66 222", "#ffc02e", 34) + I("✊", 92, 198, 100, { a: "shake" }) },
-    { a: "NGƯỜI IM LẶNG GẶP NGƯỜI HAY NÓI", c: "bh", e: "Người kéo khóa miệng gặp người nói không ngừng.", g: () => stage("#a8c8ff") + put("🤐", 82, 136, { y: 222 }) + I("🤝", 192, 186, 84, { a: "shake" }) + put("😆", 300, 136, { y: 222, a: "shake" }) + [[214, 58, 74], [288, 40, 66], [358, 74, 72]].map(([x, y, s]) => I("💬", x, y, s, { a: "bob" }) + `<g class="bob" style="animation-delay:${-(x % 7) / 3}s">${[-12, 0, 12].map(d => oval(x + d, y - 4, 4, 4, "#7a4fe0")).join("")}</g>`).join("") },
-    { a: "LẠC TRÔI", c: "bh", e: "Củ lạc đang trôi giữa dòng sông.", g: () => field() + water(128) + oval(168, 208, 96, 14, "#0f4f7a", 'opacity=".3"') + `<g class="fly">${I("🛟", 168, 176, 152)}${I("🥜", 170, 122, 142)}${face(180, 98)}</g>` + arrow("M282 178 H358", "M341 160 L361 178 L341 196", "#7a4fe0") },
-    { a: "NẮNG ẤM XA DẦN", c: "bh", e: "Nắng + cái ấm + đi xa dần.", g: () => box(0, 0, 400, 250, grad("#ffb35c", "#fff2c8")) + fill("M0 100 Q120 78 220 98 T400 92 V250 H0 Z", grad("#b5dc7a", "#5dad4b")) + fill("M286 98 Q210 150 -10 250 H270 Q300 170 306 98 Z", grad("#f7e2b5", "#d9ac6e"))
-        + [[298, 84, 36], [240, 116, 78], [106, 168, 160]].map(([x, y, s]) => shade(x, y + s * .42, s * .4) + `<g class="bob">${I("🫖", x, y, s)}${I("☀️", x - s * .02, y + s * .1, s * .46)}</g>`).join("") + arrow("M322 200 Q360 160 346 116", "M330 128 L345 112 L360 130") },
-    { a: "CẮT ĐÔI NỖI SẦU", c: "bh", e: "Cây kéo cắt đôi quả sầu riêng đang buồn.", g: () => { const l = "k" + uid++, r = "k" + uid++; defs += `<clipPath id="${l}"><path d="M100 60 H200 V240 H100 Z"/></clipPath><clipPath id="${r}"><path d="M200 60 H300 V240 H200 Z"/></clipPath>`;
-        const pts = Array.from({ length: 44 }, (_, i) => { const t = i / 44 * Math.PI * 2, k = i % 2 ? 60 : 76; return `${200 + Math.cos(t) * k * 1.08} ${158 + Math.sin(t) * k}`; }).join(" L"), body = fill(`M${pts} Z`, grad("#c9d65a", "#6f8f2a", "r")) + [[160, 118], [240, 118], [150, 196], [250, 196], [200, 108], [180, 212], [222, 212]].map(([x, y]) => fill(`M${x - 7} ${y + 6} L${x} ${y - 9} L${x + 7} ${y + 6} Z`, "#5a7a22", 'opacity=".7"')).join("") + oval(172, 148, 7, 9, "#3b2350") + oval(228, 148, 7, 9, "#3b2350") + path("M160 132 l18 -7 M240 132 l-18 -7", "#3b2350", 5) + path("M176 186 Q200 164 224 186", "#3b2350", 6);
-        return stage("#ffb7c5") + shade(200, 236, 104) + `<g transform="translate(-20 0) rotate(-5 200 230)"><g clip-path="url(#${l})">${body}</g>${box(193, 92, 8, 134, "#ffe27a", 4)}</g><g transform="translate(20 0) rotate(5 200 230)"><g clip-path="url(#${r})">${body}</g>${box(199, 92, 8, 134, "#ffe27a", 4)}</g>` + I("💧", 144, 176, 28, { a: "drip" }) + I("💧", 256, 176, 28, { a: "drip" }) + I("✂️", 200, 54, 112, { a: "press" }); } },
-    { a: "BẮC KIM THANG", c: "bh", e: "Bắc + cây kim + cái thang.", g: () => field() + shade(302, 232, 40) + I("🌴", 302, 122, 225) + [0, 1, 2, 3, 4].map(i => tube(`M${172 + i * 19} ${204 - i * 32} l48 7`, "#d08a4c", 8)).join("") + [0, 50].map(d => path(`M${160 + d} ${230 + d * .1} L${258 + d} ${48 + d * .14}`, "#6b7390", 11) + path(`M${160 + d} ${230 + d * .1} L${258 + d} ${48 + d * .14}`, "#eef2ff", 7) + `<g transform="rotate(28 ${255 + d} ${56 + d * .14})">${oval(255 + d, 58 + d * .14, 9, 17, "#aab4d0")}${oval(255 + d, 58 + d * .14, 4, 11, "#4a5578")}</g>`).join("") + put("👦", 92, 108, { y: 234 }) + I("✋", 146, 188, 48, { a: "shake" }) },
-    { a: "PHƯỢNG HỒNG", c: "bh", e: "Chim phượng + màu hồng.", g: () => field("#ffb8d2", "#fff4ee") + put("🏫", 78, 130, { y: 210, a: "" }) + block(166, 214, 190, 16, "#c98a4b", 6) + oval(262, 118, 112, 104, "#fff", 'opacity=".45" class="pulse"') + I("", 262, 118, 205, { n: "phoenix-pink", a: "bob" }) + I("✨", 366, 48, 48, { a: "pulse" }) + I("🌺", 40, 226, 44) + I("🌺", 372, 222, 44) },
-
-    { a: "BẮT CÁ BA TAY", c: "ph", e: "Một người bắt ba con cá bằng ba tay.", g: () => field() + oval(200, 218, 190, 38, grad("#6fd3f5", "#2a86c4")) + I("🧍", 200, 136, 196) + tube("M182 108 L112 78", "#ffc02e", 15) + tube("M218 108 L288 78", "#ffc02e", 15) + tube("M220 122 L292 168", "#ffc02e", 15) + I("🐟", 82, 64, 94, { a: "shake" }) + I("🐠", 322, 62, 88, { a: "shake", f: 1 }) + I("🐡", 326, 182, 82, { a: "shake", f: 1 }) + ball(114, 80, 12, 12, "#ffc02e") + ball(286, 80, 12, 12, "#ffc02e") + ball(290, 166, 12, 12, "#ffc02e") + path("M120 226 q15 -8 30 0 t30 0 M226 236 q15 -8 30 0", "#fff", 3, "none", 'opacity=".7"') + I("💦", 60, 196, 46, { a: "pulse" }) },
-    { a: "CON MẮT THỨ BA", c: "ph", e: "Con mắt đứng ở vị trí thứ ba thì mở to.", g: () => night("#2a1450", "#8a3f9a") + [74, 192].map(x => ball(x, 136, 46, 46, "#ffc78f") + path(`M${x - 26} 134 Q${x} 160 ${x + 26} 134 M${x - 20} 146 l-7 9 M${x} 152 v11 M${x + 20} 146 l7 9`, "#4a2436", 6)).join("") + oval(318, 136, 76, 76, "#ffe45e", 'opacity=".4" class="pulse"') + ball(318, 136, 56, 56, "#ffc78f") + oval(318, 136, 44, 36, "#fff") + `<g class="look">${oval(318, 136, 21, 21, "#1fa5e8")}${oval(318, 136, 10, 10, "#0d1a33")}${oval(325, 128, 5, 5, "#fff")}</g>` + arrow("M318 18 V52", "M303 38 L318 55 L333 38", "#ffc22e", "press") + word("1", 74, 216, 34, "#b7a4ff", "") + word("2", 192, 216, 34, "#b7a4ff", "") + word("3", 318, 224, 48, "#ffc22e", "pulse") },
-    { a: "THỎ ƠI", c: "ph", e: "Gọi con thỏ: “thỏ ơi!”", g: () => field() + put("👧", 72, 122, { y: 232 }) + I("📢", 142, 162, 82, { a: "shake", f: 1 }) + `<g class="nudge">${path("M194 140 Q206 160 194 180 M212 126 Q232 160 212 194 M230 112 Q258 160 230 208", "#fff", 8)}</g>` + put("🐰", 322, 156, { y: 232, a: "hop" }) },
-    { a: "BỘ TỨ BÁO THỦ", c: "ph", e: "Bộ bốn con báo chụm tay vào nhau (thủ = tay).", g: () => stage("#ffd166") + I("🐆", 74, 66, 118, { f: 1, a: "bob" }) + I("🐆", 326, 66, 118, { a: "bob" }) + I("🐆", 74, 182, 118, { f: 1, a: "bob" }) + I("🐆", 326, 182, 118, { a: "bob" }) + oval(200, 126, 68, 68, "#fff", 'opacity=".5" class="pulse"') + `<g class="pulse">${[45, 135, 225, 315].map(r => `<g transform="rotate(${r} 200 126)">${I("✋", 200, 156, 74, { r: 0 })}</g>`).join("")}</g>` },
-    { a: "SIÊU LỪA GẶP SIÊU LẦY", c: "ph", e: "Con lừa siêu nhân gặp đầm lầy siêu nhân.", g: () => field("#8fb8ff", "#fff0d8") + cape(84, 104, 66) + put("🫏", 104, 160, { y: 228, f: 1, a: "hop" }) + `<g class="sway">${fill("M316 96 Q378 112 398 190 Q362 180 344 204 Q318 180 262 196 Q268 118 316 96 Z", grad("#ff6b6b", "#b3203a"))}</g>` + oval(308, 218, 88, 24, "#4a3a1f") + fill("M232 214 Q236 132 286 144 Q306 108 336 144 Q386 138 386 214 Q308 244 232 214 Z", grad("#a5b04a", "#5a5226")) + ball(262, 158, 9, 9, "#c9d65a") + ball(356, 160, 11, 11, "#c9d65a") + face(308, 176) + I("⚡", 204, 78, 74, { a: "pulse" }) },
-    { a: "GẶP LẠI CHỊ BẦU", c: "ph", e: "Gặp lại người chị là quả bầu.", g: () => stage("#ffc3a0") + put("🧳", 42, 80, { y: 226, a: "" }) + put("👩", 116, 122, { y: 222, a: "hop" }) + I("👐", 178, 180, 66, { a: "shake" }) + I("❤️", 206, 66, 62, { a: "pulse" }) + fill("M262 84 Q250 170 268 204 Q246 196 240 160 Q236 96 268 74 Z M348 84 Q360 170 342 204 Q364 196 370 160 Q374 96 342 74 Z", "#5a3420") + gourd(305, 158) + fill("M272 112 Q276 78 305 80 Q334 78 338 112 Q322 92 305 96 Q288 92 272 112 Z", "#5a3420") + face(305, 168) + I("🎀", 332, 74, 56, { a: "sway" }) },
-
-    { a: "BÁNH BÒ", c: "ma", e: "Cái bánh + con bò.", g: () => field() + put("🥮", 112, 126, { y: 224 }) + put("🐄", 282, 172, { y: 232 }) },
-    { a: "BÚN MỌC", c: "ma", e: "Bún đang mọc lên từ chậu.", g: () => field() + `<g class="sway">${[-46, -28, -10, 10, 28, 46].map((d, i) => noodle(146 + d, 158, 92 + i % 3 * 20)).join("")}</g>` + I("🌱", 146, 142, 70) + pot(146, 236, 134) + `<g class="sway">${tube("M286 126 L238 92", "#4f9be8", 13)}${tube("M344 112 Q392 116 384 156 Q376 178 348 172", "#4f9be8", 10)}${block(280, 104, 70, 80, "#4f9be8", 12)}${fill("M226 78 L250 88 L234 108 Z", "#2f5fc4")}</g>` + [[214, 0], [226, -.7], [204, -1.2]].map(([x, d]) => I("💧", x, 128, 24, { a: "drip", d })).join("") },
-    { a: "CAO LẦU", c: "ma", e: "Tòa lầu rất cao; cao lầu là món mì nổi tiếng của Hội An.", g: () => box(0, 0, 400, 250, grad("#4fb9f0", "#e6f8ff")) + fill("M0 222 Q200 206 400 222 V250 H0 Z", grad("#83d166", "#48a84f")) + block(156, 64, 88, 170, "#ff9d5c", 6) + Array.from({ length: 5 }, (_, r) => [0, 1, 2].map(c => box(166 + c * 25, 78 + r * 29, 18, 18, (r + c) % 3 ? "#8fdcf5" : "#fff0a5", 3)).join("")).join("") + block(146, 56, 108, 14, "#d8572a", 5) + put("🏠", 62, 78, { y: 236, a: "" }) + put("🏠", 336, 78, { y: 236, a: "" }) + I("☁️", 122, 106, 100, { a: "fly" }) + I("☁️", 282, 128, 100, { a: "fly" }) + I("🍜", 200, 32, 72, { a: "bob" }) + arrow("M356 142 V62", "M339 80 L356 59 L373 80") },
-    { a: "CƠM CHÁY", c: "ma", e: "Bát cơm đang cháy.", g: () => stage("#ffbf80") + I("🔥", 84, 98, 98, { a: "flame" }) + I("🔥", 180, 98, 98, { a: "flame" }) + I("🔥", 132, 72, 128, { a: "flame" }) + put("🍚", 132, 138, { a: "shake", y: 222 }) + `<g class="nudge">${path("M276 168 Q236 128 204 132", "#8fdcf5", 12)}${path("M276 168 Q236 128 204 132", "#fff", 4)}</g>` + I("💦", 206, 126, 52, { a: "pulse", f: 1 }) + put("👨‍🚒", 330, 142, { y: 226 }) },
-    { a: "CHÂN GÀ CAY TÊ", c: "ma", e: "Chân gà + ớt cay + bị điện làm tê.", g: () => stage("#ffd98a") + put("🌶️", 72, 124, { a: "shake" }) + I("🔥", 128, 74, 62, { a: "flame" }) + shade(206, 226, 60) + `<g class="shake">${tube("M206 36 V150", "#ffab3d", 26)}${tube("M206 150 Q176 160 152 204", "#ffab3d", 20)}${tube("M206 150 Q210 180 206 212", "#ffab3d", 20)}${tube("M206 150 Q236 160 260 204", "#ffab3d", 20)}${tube("M208 142 Q236 138 252 116", "#ffab3d", 16)}${ball(206, 150, 22, 18, "#ffab3d")}${[[152, 204, 24], [206, 214, 0], [260, 204, -24], [253, 114, -140]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y})">${fill(`M${x - 8} ${y} Q${x} ${y - 8} ${x + 8} ${y} L${x} ${y + 20} Z`, "#6b4a2a")}</g>`).join("")}${path("M197 62 h18 M197 82 h18 M197 102 h18 M197 122 h18 M168 172 l14 8 M198 186 h16 M230 180 l14 -8", "#d9791e", 4)}${oval(206, 38, 24, 13, "#fff")}${oval(206, 36, 15, 7, "#ffd0d8")}</g>` + lines("M160 66 l-14 -8", "M158 96 h-16", "M256 66 l14 -8", "M258 96 h16") + I("⚡", 326, 118, 132, { a: "pulse" }) },
-
-    { a: "VŨNG TÀU", c: "dd", e: "Vũng nước + con tàu.", g: () => field("#8fb0d8", "#e3edf6") + fill("M0 176 H400 V250 H0 Z", grad("#8b8599", "#5f596e")) + path("M10 190 h40 M350 190 h40 M8 242 h44 M348 242 h44", "#fff", 5) + fill("M78 214 Q62 180 130 184 Q188 164 240 182 Q330 174 330 212 Q338 244 238 240 Q170 250 122 240 Q72 242 78 214 Z", grad("#8fe0fa", "#2f8fcf")) + `<g class="bob">${I("🚢", 204, 142, 152)}</g>` + path("M112 214 q14 -7 28 0 M262 218 q14 -7 28 0 M186 232 q14 -7 28 0", "#fff", 3) + I("💧", 74, 130, 30, { a: "drip" }) + I("💧", 338, 120, 30, { a: "drip" }) },
-    { a: "SÓC TRĂNG", c: "dd", e: "Con sóc ngồi trên mặt trăng.", g: () => night() + oval(200, 130, 128, 112, "#ffe45e", 'opacity=".16" class="pulse"') + `<g class="sway">${I("🌙", 196, 136, 216, { r: 38 })}${I("🐿️", 196, 124, 112)}</g>` },
-    { a: "MŨI NÉ", c: "dd", e: "Cái mũi đang né quả bóng.", g: () => field() + lines("M8 62 h34", "M2 84 h34", "M10 106 h30") + I("⚽", 92, 84, 78, { a: "nudge" }) + shade(270, 236, 62) + `<g transform="rotate(16 268 230)"><g class="sway">${tube("M246 182 L232 230 h-14", "#ffc02e", 13)}${tube("M292 182 L304 230 h14", "#ffc02e", 13)}${tube("M222 146 Q186 140 178 108", "#ffc02e", 12)}${tube("M316 146 Q348 152 358 120", "#ffc02e", 12)}${I("👃", 268, 118, 172)}</g></g>` + I("💦", 356, 60, 50, { a: "pulse" }) },
-    { a: "CỬA LÒ", c: "dd", e: "Cánh cửa + cái lò.", g: () => stage("#a9d8c8") + shade(116, 220, 56) + I("🚪", 116, 134, 180) + kiln(290) },
-    { a: "CHỢ NỔI CÁI RĂNG", c: "dd", e: "Chợ nổi + cái răng.", g: () => field() + water(116) + `<g class="bob">${I("🍉", 66, 122, 46)}${I("🍌", 104, 118, 46)}${I("🛶", 86, 152, 118)}</g><g class="fly">${I("🍍", 178, 160, 50)}${I("🍊", 216, 166, 40)}${I("🛶", 196, 194, 118)}</g>` + oval(312, 212, 64, 11, "#0f4f7a", 'opacity=".3"') + `<g class="bob">${I("🦷", 312, 142, 152)}</g>` + path("M262 210 q14 -8 28 0 t28 0 t28 0", "#fff", 4) },
-
-    { a: "Ô ĂN QUAN", c: "tt", e: "Cái ô há miệng ăn ông quan.", g: () => stage("#a5e0c0") + shade(128, 234, 50) + `<g class="sway">${umbrella(128, 134, "#ff6b6b")}${face(112, 74)}${fill("M136 82 Q222 70 212 118 Q176 138 134 118 Z", "#7a1228")}${fill("M142 84 l9 14 l9 -15 l9 14 l9 -15 l9 14 l9 -13 l8 12 l4 -8 Q200 72 142 84 Z", "#fff")}</g>` + shade(322, 232, 46) + `<g class="shake">${fill("M276 230 Q280 172 322 172 Q364 172 368 230 Z", grad("#4f7be0", "#2b3f8f"))}${block(302, 190, 40, 28, "#ffc22e", 5)}${I("😱", 322, 146, 88)}${oval(278, 98, 30, 9, "#2a2038")}${oval(366, 98, 30, 9, "#2a2038")}${fill("M292 110 Q292 66 322 62 Q352 66 352 110 Z", grad("#4a3f63", "#1f172e"))}${ball(322, 88, 7, 7, "#ffc22e")}</g>` },
-    { a: "DÉP TỔ ONG", c: "tt", e: "Chiếc dép + tổ ong.", g: () => stage("#c5e58f") + put("🩴", 104, 146, { a: "sway", y: 222 }) + tube("M210 34 Q300 20 404 40", "#a86f36", 13) + `<g class="sway">${[[62, 24, 13], [84, 40, 17], [110, 50, 18], [136, 46, 17], [160, 32, 14]].map(([y, rx, ry]) => ball(300, y, rx + 4, ry, "#ffb52e")).join("")}${oval(300, 124, 14, 15, "#5a2f10")}</g>` + I("🐝", 228, 98, 50, { a: "fly" }) + I("🐝", 368, 88, 44, { a: "fly", f: 1 }) + I("🐝", 352, 186, 48, { a: "fly", f: 1 }) },
-    { a: "KẸO KÉO", c: "tt", e: "Viên kẹo + cái kéo.", g: () => stage("#ffb7d8") + put("🍬", 116, 146) + put("✂️", 288, 142, { a: "shake" }) },
-    { a: "RỒNG RẮN LÊN MÂY", c: "tt", e: "Rồng và rắn cùng leo lên mây.", g: () => skyOnly() + [0, 1, 2, 3, 4, 5].map(i => block(20 + i * 48, 218 - i * 25, 58, 250, ["#ff9ac4", "#ffc22e", "#8fdca0", "#7fd3f7", "#c3a8ff", "#ffb26b"][i], 7)).join("") + I("☁️", 344, 72, 138, { a: "bob" }) + I("☁️", 286, 52, 72, { a: "bob" }) + I("🐉", 212, 78, 118, { a: "hop", f: 1 }) + I("🐍", 86, 154, 92, { a: "hop" }) },
-    { a: "BỊT MẮT BẮT DÊ", c: "tt", e: "Bịt mắt để bắt con dê.", g: () => field() + put("👦", 104, 142, { y: 228, a: "" }) + `<g>${fill("M46 160 Q22 154 12 174 L34 172 L22 190 Q46 186 52 172 Z", "#c22f3f")}${tube("M50 170 Q104 182 158 170", "#ff5d5d", 28)}</g>` + I("✋", 178, 190, 58, { a: "shake" }) + I("✋", 206, 148, 52, { a: "shake" }) + put("🐐", 314, 150, { y: 232, a: "hop" }) + I("😆", 356, 62, 56, { a: "bob" }) },
-
-    { a: "ÔNG CÔNG ÔNG TÁO", c: "le", e: "Ông là con công, ông kia là quả táo.", g: () => stage("#ffb38f") + shade(116, 228, 66) + I("🦚", 112, 132, 192, { a: " " }) + beard(98, 122, 14) + cane(196, 228, 82) + shade(302, 228, 58) + `<g class="bob">${I("🍎", 296, 134, 168)}${oval(278, 124, 5, 7, "#3b2350")}${oval(310, 124, 5, 7, "#3b2350")}${path("M266 110 q10 -8 20 -2 M302 108 q10 -6 20 2", "#fff", 6)}${beard(294, 144, 26)}</g>` + cane(382, 228, 82) },
-    { a: "MÂM NGŨ QUẢ", c: "le", e: "Mâm + ngủ (gợi âm “ngũ”) + quả.", g: () => stage("#ff8f8f") + shade(200, 236, 120) + fill("M166 198 H234 L252 234 H148 Z", grad("#ffd45e", "#b9791c")) + oval(200, 198, 150, 24, "#a86a14") + oval(200, 192, 150, 24, grad("#ffe9a0", "#e0a030")) + [["🍍", 200, 84, 116], ["🥥", 112, 152, 86], ["🥭", 292, 150, 90], ["🍊", 164, 164, 78], ["🍎", 238, 164, 78]].map(([e, x, y, s]) => I(e, x, y, s, { a: " " }) + (e === "🥥" ? "" : asleep(x, e === "🍍" ? y + 20 : y + 4, .95))).join("") + I("💤", 74, 86, 62, { a: "bob" }) + I("💤", 326, 76, 62, { a: "bob" }) },
-    { a: "ĐÈN KÉO QUÂN", c: "le", e: "Cái đèn + cái kéo + quân cờ.", g: () => night("#3a1a5e", "#d0608a") + oval(80, 122, 78, 88, "#ffcf5c", 'opacity=".28" class="pulse"') + I("🏮", 80, 124, 156, { a: "sway" }) + I("✂️", 204, 134, 126, { a: "shake" }) + shade(326, 226, 48) + oval(326, 140, 66, 92, "#fff", 'opacity=".3"') + I("♟️", 326, 146, 156, { a: "hop" }) },
-    { a: "PHÁO HOA", c: "le", e: "Khẩu pháo bắn ra bông hoa.", g: () => night() + fill("M108 172 L150 104 L196 132 L154 204 Z", "#2a1f4d", 'opacity=".3"') + `<g class="shake"><g transform="rotate(-42 92 184)">${block(56, 160, 126, 50, "#5f6b90", 20)}${block(170, 154, 18, 62, "#8d9ac0", 7)}</g></g>` + ball(86, 208, 30, 30, "#b06f3c") + ball(86, 208, 10, 10, "#ffd45e") + [["🌸", 224, 106, 56], ["🌺", 276, 52, 78], ["🌼", 296, 132, 62], ["🌸", 350, 92, 74], ["🌷", 348, 178, 60], ["🌻", 208, 40, 60]].map(([e, x, y, s]) => I(e, x, y, s, { a: "pulse" })).join("") + I("✨", 374, 32, 44, { a: "pulse" }) + I("✨", 236, 168, 44, { a: "pulse" }) },
-
-    { a: "HỌP HÀNH", c: "cs", e: "Các củ hành đang họp.", g: () => room("#c5d8f5") + block(136, 14, 128, 84, "#ffffff", 8) + I("📊", 200, 56, 76) + [[54, 158, 92], [346, 158, 92], [128, 140, 80], [272, 140, 80]].map(([x, y, s]) => `<g class="bob" style="animation-delay:${-x / 90}s">${I("🧅", x, y, s)}<g transform="translate(${x} ${y}) scale(${s / 105})">${face(0, 4)}</g>${fill(`M${x - 5} ${y + s * .3} h10 l4 17 l-9 10 l-9 -10 Z`, "#ff5d5d")}</g>`).join("") + shade(200, 244, 160) + fill("M34 196 H366 L392 250 H8 Z", grad("#e0a35f", "#a8642f")) + box(34, 192, 332, 9, "#f5c48a", 4) + I("☕", 120, 212, 44) + I("☕", 284, 212, 44) + I("📄", 204, 216, 44) },
-    { a: "TĂNG CA", c: "cs", e: "Xe tăng + cái ca uống nước.", g: () => stage("#c9d98a") + shade(122, 226, 98) + `<g class="shake">${tube("M144 116 H236", "#6f8f3a", 15)}${block(228, 106, 14, 22, "#6f8f3a", 4)}${fill("M78 140 Q82 92 126 92 Q168 92 172 140 Z", grad("#a5c25a", "#5f7d2c"))}${block(36, 138, 172, 40, "#7fa043", 12)}${block(24, 178, 196, 44, "#4a4460", 22)}${[48, 85, 122, 159, 196].map(x => ball(x, 200, 14, 14, "#b9b3cc")).join("")}</g>` + I("⭐", 124, 118, 32) + cup(302, 218, "#ff7a66", grad("#8fdcf5", "#4fb0e6")) },
-    { a: "CHẤM CÔNG", c: "cs", e: "Chấm + con công.", g: () => stage("#ffd9a0") + put("🦚", 128, 190, { y: 230, f: 1, a: "sway" }) + `<g class="press">${tube("M224 92 L296 158", "#d9943f", 25)}${path("M238 98 l-8 10 M256 114 l-8 10 M274 132 l-8 10", "#ffe0a0", 4)}${ball(224, 90, 12, 12, "#8fd36a")}</g>` + shade(312, 232, 64) + fill("M240 170 Q246 228 312 230 Q378 228 384 170 Z", grad("#ffffff", "#b9c8e8", "h")) + oval(312, 170, 72, 22, "#fff") + oval(312, 173, 62, 16, grad("#d9681f", "#8a2f10")) + I("🌶️", 336, 170, 30) + path("M282 172 q8 -5 16 0", "#ffb37a", 3) },
-    { a: "CỔ ĐÔNG", c: "cs", e: "Cái cổ giữa mùa đông.", g: () => box(0, 0, 400, 250, grad("#6fa8e0", "#e8f5ff")) + fill("M0 200 Q200 172 400 200 V250 H0 Z", grad("#ffffff", "#c5dff2")) + shade(214, 236, 68) + I("🦒", 208, 124, 228, { a: " " }) + tube("M142 98 L190 88", "#ff5d5d", 19) + tube("M150 120 L200 108", "#ff5d5d", 19) + tube("M196 112 Q218 128 210 156", "#ff5d5d", 15) + arrow("M36 112 H112", "M96 95 L115 112 L96 129", "#7a4fe0") + put("☃️", 346, 104, { y: 236 }) + [[40, 40], [110, 28], [262, 34], [330, 62], [370, 118], [60, 176], [288, 108]].map(([x, y], i) => I("❄️", x, y, 26 + i % 3 * 9, { a: "spin" })).join("") },
-
-    { a: "SAO CHÉP", e: "Ngôi sao + cá chép.", g: () => sea() + I("⭐", 112, 124, 148, { a: "sway" }) + `<g class="fly">${I("", 286, 128, 172, { n: "carp", a: " " })}${path("M208 146 q-12 10 -6 24 M214 150 q-4 12 4 22", "#ffb37a", 5)}</g>` },
-    { a: "TRĂNG MẬT", e: "Mặt trăng + mật ong.", g: () => night() + I("🌙", 116, 112, 156, { a: "sway" }) + put("🍯", 290, 156, { y: 228 }) + I("🐝", 362, 82, 46, { a: "fly" }) + I("❤️", 206, 48, 38, { a: "pulse" }) },
-    { a: "BÀN BẠC", e: "Cái bàn + thỏi bạc.", g: () => stage("#b7b0f0") + table(110, 222, 160, 92) + shade(298, 218, 80) + [[258, 214], [328, 214], [292, 186]].map(([x, y]) => ingot(x, y)).join("") + ingot(294, 157) + I("✨", 356, 116, 58, { a: "pulse" }) + I("✨", 236, 128, 42, { a: "pulse" }) },
-    { a: "HOA TAI", e: "Bông hoa + cái tai.", g: () => stage("#9fe0d0") + put("🌹", 114, 148, { a: "sway" }) + put("👂", 288, 146) },
-
-    { a: "ÔNG NÓI GÀ BÀ NÓI VỊT", c: "tn", kind: "Thành ngữ", e: "Ông nói về gà, bà nói về vịt: mỗi người một ý.", g: () => stage("#f5c58a") + put("👴", 72, 118, { y: 236 }) + put("👵", 328, 118, { y: 236 }) + speech(112, 66, 76, 52, 84, 134) + I("🐔", 112, 66, 82, { a: "bob" }) + speech(288, 66, 76, 52, 316, 134) + I("🦆", 288, 66, 84, { a: "bob", f: 1 }) + word("?", 200, 172, 70, "#ff5d5d", "sway") },
-    { a: "CHUỘT SA CHĨNH GẠO", c: "tn", kind: "Thành ngữ", e: "Chuột rơi trúng chĩnh gạo: bỗng dưng gặp may.", g: () => room("#e5c79a") + block(-10, 0, 420, 22, "#9a5f30", 4) + jar(200, 240) + `<g class="bob">${I("🐀", 200, 72, 98, { r: -28 })}</g>` + lines("M140 34 v24", "M260 34 v24", "M128 72 v16", "M272 72 v16") + arrow("M322 52 V112", "M305 95 L322 115 L339 95") + I("😍", 74, 82, 58, { a: "bob" }) },
-    { a: "ĐÀN GẢY TAI TRÂU", c: "tn", kind: "Thành ngữ", e: "Gảy đàn bên tai con trâu: nói mà người nghe không hiểu.", g: () => field() + put("🧑", 72, 112, { y: 196, a: "bob" }) + I("🪕", 100, 188, 118, { a: "shake" }) + `<g class="nudge">${I("🎶", 172, 124, 58)}</g>` + put("🐃", 296, 186, { y: 236, a: "" }) + I("🥱", 260, 48, 62, { a: "pulse" }) },
-  ];
-
-  const CATS = {
-    tn: { name: "Ca dao tục ngữ", icon: "📜", bg: "#ffd45e", label: "Tục ngữ" },
-    tr: { name: "Câu nói hot trend", icon: "🔥", bg: "#ff9aa8", label: "Câu nói hot trend" },
-    bh: { name: "Tên bài hát", icon: "🎤", bg: "#7fd3f7", label: "Tên bài hát" },
-    ph: { name: "Tên phim", icon: "🍿", bg: "#c3a8ff", label: "Tên phim" },
-    tu: { name: "Từ ngữ", icon: "🧩", bg: "#9be08a", label: "Từ ghép" },
-    ma: { name: "Món ăn Việt", icon: "🍜", bg: "#ffab7a", label: "Món ăn Việt" },
-    dd: { name: "Địa danh", icon: "🧭", bg: "#86dcc4", label: "Địa danh" },
-    tt: { name: "Tuổi thơ 8x 9x", icon: "🪁", bg: "#ffa3d1", label: "Tuổi thơ 8x 9x" },
-    le: { name: "Lễ Tết", icon: "🧧", bg: "#ff8f85", label: "Lễ Tết" },
-    cs: { name: "Chuyện công sở", icon: "💼", bg: "#a5b8f5", label: "Chuyện công sở" },
-    all: { name: "Trộn tất cả", icon: "🎲", bg: "#ffb26b" },
-  };
-  const scene = p => { defs = ""; const body = p.g(); return `<svg viewBox="0 0 400 250" role="img" aria-label="Hình đố"><defs>${defs}</defs>${body}</svg>`; };
-  Object.assign(window, { PUZZLES, CATS, scene, imgOf: file, word3d: word, catOf: p => p.c || "tu" });
-})();
+// Dựng cảnh: mỗi lớp là một mảnh cắt từ ảnh ghép, lớp có tên kiểu động thì cử động quanh tâm của nó
+function scene(p) {
+  const src = picOf(p), [W, H, layers] = TRANH[slug(p.a)];
+  return `<svg viewBox="0 0 400 250" role="img" aria-label="Hình đố">${layers.map(([x, y, w, h, u, v, cls, d, cx, cy]) => {
+    const cut = `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${u} ${v} ${w * 2} ${h * 2}"><image href="${src}" width="${W}" height="${H}"/></svg>`;
+    return cls ? `<g class="${cls}" style="transform-origin:${cx}px ${cy}px;animation-delay:${d}s">${cut}</g>` : cut;
+  }).join("")}</svg>`;
+}

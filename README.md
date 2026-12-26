@@ -29,8 +29,15 @@ bằng trình duyệt là chơi được, không cần cài đặt. Nếu đã b
 
 | File | Nội dung |
 |---|---|
-| `puzzles.js` | Đề bài và cảnh vẽ. Thêm câu mới: thêm một dòng vào `PUZZLES` (`a` đáp án, `c` chủ đề, `e` giải thích, `g` hàm vẽ) |
+| `puzzles.js` | Đề bài: `a` đáp án, `c` chủ đề, `kind` loại câu, `e` giải thích |
 | `game.js` | Luật chơi, đồng hồ, giao diện |
 | `music.js` | Nhạc nền và hiệu ứng |
-| `img/` | Hình 3D Microsoft Fluent Emoji (MIT, xem `img/LICENSE.txt`) |
+| `tranh/`, `tranh.js` | Tranh của từng câu (mỗi câu một ảnh ghép nhiều lớp) và vị trí các lớp để cử động |
+| `hinh/` | Biểu tượng, logo, nền |
+| `ve/` | Nguồn tranh: `but.js` bút vẽ và nhân vật, `canh.js` cảnh của từng câu, `hinh.js` hình giao diện, `dung.js` và `ghep.py` xuất ảnh |
 | `fonts/` | Phông viết tay Playpen Sans và Mali (SIL OFL 1.1) |
+
+Thêm câu mới: thêm một dòng vào `PUZZLES`, thêm cảnh cùng tên vào `ve/canh.js`, rồi trong `ve/` chạy
+`node dung.js tranh <thư mục tạm>`, `python3 ghep.py <thư mục tạm>`, `python3 ghep.py <thư mục tạm> js` (cần Playwright và Pillow).
+
+Giấy phép tranh: `tranh/`, `hinh/` và `ve/openmoji/` dùng CC BY-SA 4.0 vì có hình của [OpenMoji](https://openmoji.org), xem `tranh/GIAY-PHEP.txt`.

@@ -1,0 +1,6 @@
+Tranh trong các thư mục tranh/, hinh/ và ve/openmoji/ dùng giấy phép Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+Một số con vật và đồ vật lấy từ OpenMoji 17, dự án emoji và biểu tượng nguồn mở: https://openmoji.org
+(giấy phép CC BY-SA 4.0). Đã đổi màu, tô viền mực, thêm mắt, đổ bóng, thêm vân giấy và ghép vào cảnh.
+Nhân vật, phong cảnh, các đồ vật còn lại và cách dựng cảnh được vẽ riêng cho trò chơi này (ve/but.js, ve/canh.js, ve/hinh.js).
