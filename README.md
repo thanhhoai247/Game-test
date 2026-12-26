@@ -24,6 +24,7 @@ bằng trình duyệt là chơi được, không cần cài đặt. Nếu đã b
 
 - Chủ đề: ca dao tục ngữ, câu nói hot trend, tên bài hát, tên phim, truyện cổ tích, trò chơi dân gian, câu chúc Tết, từ ngữ, món ăn Việt, địa danh, tuổi thơ 8x 9x, lễ Tết, chuyện công sở, hoặc trộn tất cả (169 câu).
 - Mỗi lượt tối đa 10 câu ngẫu nhiên, ưu tiên câu chưa gặp. Đúng được 10 điểm, mỗi gợi ý trừ 3 điểm.
+- Hai cách trả lời: ghép từng chữ cái, hoặc gõ cả câu vào một ô (có dấu hay không dấu đều được). Đổi ở màn hình chính hoặc ngay lúc chơi.
 - Đồng hồ: chọn sẵn 15 giây đến 2 phút, chỉnh từng 5 giây, hoặc không giới hạn. Bấm vào đồng hồ để đổi giờ khi đang chơi.
 - Nhạc nền và hiệu ứng âm thanh được tạo trực tiếp bằng Web Audio, giai điệu tự soạn.
 

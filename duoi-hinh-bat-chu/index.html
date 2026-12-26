@@ -60,6 +60,7 @@ h1 img { display:block; width:100%; height:auto; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; }
 .chip { min-height:44px; padding:4px 13px; border-width:2.5px; border-radius:18px 14px 17px 13px / 14px 18px 13px 17px; background:#fffaf0; }
 .chip[aria-pressed=true] { background:var(--red); color:#fff3d6; }
+.modes { display:flex; gap:8px; } .setup .times + h2 { margin-top:16px; }
 .fine { display:flex; align-items:center; gap:8px; }
 .fine output { min-width:112px; text-align:center; font-weight:700; }
 .step { width:44px; height:44px; border-width:2.5px; border-radius:50%; background:var(--sun); font-size:24px; line-height:1; padding:0; }
@@ -101,6 +102,13 @@ h1 img { display:block; width:100%; height:auto; }
 .right .slot { background:#c5d77c; animation:jump .5s calc(var(--i)*45ms) both; }
 .wrong { animation:shake .4s; } .wrong .slot { background:#f3bba8; }
 #msg { margin:0; min-height:23px; font-weight:700; color:#a5281c; }
+#modes { justify-content:center; }
+#typebox { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; }
+#type { height:52px; padding:0 14px; font:700 19px/1.2 "Playpen Sans",Mali,"Comic Sans MS",cursive,sans-serif; color:inherit; background:#fffaf0; border:var(--line); border-radius:var(--rough); }
+#type::placeholder { color:#8a6f57; font-weight:500; font-size:16px; }
+#typebox .btn { font-size:18px; padding:6px 16px; } #typebox small { grid-column:1/-1; color:var(--soft); }
+.miss #type { background:#f3bba8; animation:shake .4s; }
+.typing #msg { order:1; } .typing #slots { order:2; } .typing #tools { order:3; }
 #tiles { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 7px; }
 .tile { width:44px; height:46px; padding:0; border-radius:12px 9px 13px 8px / 9px 13px 8px 12px; font-size:22px; line-height:1; color:#fffaf0; background:var(--teal); box-shadow:0 4px 0 var(--ink); }
 .tile:nth-child(3n) { transform:rotate(-1.5deg); } .tile:nth-child(4n+1) { transform:rotate(1.5deg); }
@@ -167,7 +175,7 @@ dialog p { margin:0 0 12px; } dialog .btn { width:100%; margin-top:18px; }
 @media (max-width:560px) {
   #cats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:36px 12px; padding-top:26px; } .cat:last-child { grid-column:auto; }
   .cat img { width:82px; height:82px; margin-top:-30px; } .cat b { font-size:17px; } .cat { padding-bottom:10px; }
-  .lead { font-size:16px; } .hero { margin-top:0; } .setup { display:block; } .setup > img { display:none; } .setup h2 { text-align:center; } .times { justify-content:center; } .chips { justify-content:center; }
+  .lead { font-size:16px; } .hero { margin-top:0; } .setup { display:block; } .setup > img { display:none; } .setup h2 { text-align:center; } .modes { justify-content:center; } .times { justify-content:center; } .chips { justify-content:center; }
   .stage { padding:8px 8px 9px; } .ribbon { font-size:18px; margin-top:-17px; padding:4px 16px 5px; } #clock { width:78px; height:78px; }
   .panel { padding:12px 10px; } .desk { gap:9px; }
   .slot { width:29px; height:38px; font-size:19px; } .word { gap:3px; } #slots { gap:8px 12px; }
@@ -190,7 +198,7 @@ dialog p { margin:0 0 12px; } dialog .btn { width:100%; margin-top:18px; }
     <div class="hero"><h1><img src="hinh/logo.webp" alt="Đuổi Hình Bắt Chữ" width="818" height="448"></h1><img class="sway" src="hinh/thamtu.webp" alt=""></div>
     <p class="lead">Nhìn hình, ghép ý, đoán chữ. Chọn chủ đề để chơi nào!</p>
     <div id="cats"></div>
-    <div class="panel setup"><img src="hinh/gio.webp" alt=""><div><h2>Thời gian cho mỗi câu</h2><div class="times"></div></div></div>
+    <div class="panel setup"><img src="hinh/gio.webp" alt=""><div><h2>Thời gian cho mỗi câu</h2><div class="times"></div><h2>Cách trả lời</h2><div class="modes"></div></div></div>
     <p class="credit">Tranh vẽ có dùng một số hình của <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a> (đã vẽ thêm, đổi màu), giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
   </section>
 
@@ -210,8 +218,14 @@ dialog p { margin:0 0 12px; } dialog .btn { width:100%; margin-top:18px; }
         <circle cx="50" cy="50" r="27.5" fill="none" stroke="#ecdcb8" stroke-width="6"/><circle id="clock-ring" cx="50" cy="50" r="27.5" fill="none" stroke="#7f9a3a" stroke-width="6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" transform="rotate(-90 50 50)"/>
         <text id="clock-num" x="50" y="52" text-anchor="middle" dominant-baseline="central"></text></svg></button>
     </div>
-    <div class="desk panel">
+    <div class="desk panel" id="desk">
+      <div class="modes" id="modes"></div>
       <p id="kind"></p>
+      <form id="typebox" hidden>
+        <input id="type" type="text" aria-label="Gõ cả đáp án" placeholder="Gõ cả đáp án vào đây" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        <button class="btn coral">Trả lời</button>
+        <small>Có dấu hay không dấu đều được</small>
+      </form>
       <div id="slots"></div>
       <p id="msg" role="status"></p>
       <div id="tiles"></div>

@@ -11,6 +11,7 @@ const inCat = cat => PUZZLES.map((p, i) => i).filter(i => cat === "all" || catOf
 
 let S = { home: true };                       // trạng thái lượt chơi
 let perTime = load("dhbc-time", 60);          // giây cho mỗi câu, 0 = không giới hạn
+let typing = load("dhbc-typing", false);      // true = gõ cả câu, false = ghép từng chữ
 let musicOn = load("dhbc-music", true), fxOn = load("dhbc-fx", true);
 
 // ---------- Lượt chơi ----------
@@ -40,8 +41,8 @@ function newPuzzle() {
   const letters = target().split(""), extra = "ABCDEGHIKLMNOPQRSTUVXY";
   const total = Math.max(14, letters.length + 3), tiles = letters.slice();
   while (tiles.length < total) tiles.push(extra[Math.floor(Math.random() * extra.length)]);
-  Object.assign(S, { tiles: shuffle(tiles), slots: letters.map(() => null), locked: [], hints: 0, done: null, limit: perTime, left: perTime * 1000 });
-  render();
+  Object.assign(S, { tiles: shuffle(tiles), slots: letters.map(() => null), locked: [], hints: 0, typed: "", miss: false, done: null, limit: perTime, left: perTime * 1000 });
+  render(); focusType();
 }
 
 const puzzle = () => PUZZLES[S.order[S.n]];
@@ -71,6 +72,7 @@ function remove(i) {
 }
 function clearAll() {
   if (!playing()) return;
+  S.typed = ""; S.miss = false; focusType();
   S.slots = S.slots.map((v, i) => S.locked.includes(i) ? v : null); Sound.fx("back"); render();
 }
 function hint() {
@@ -83,6 +85,30 @@ function hint() {
   const old = S.slots.indexOf(tile);
   if (old >= 0) S.slots[old] = null;
   S.slots[i] = tile; S.locked.push(i); S.hints++; Sound.fx("hint"); check();
+}
+// Gõ cả câu: có dấu hay không dấu, hoa hay thường, thừa thiếu dấu cách đều được
+const bare = s => plain(s).replace(/[^A-Z0-9]/g, "");
+function answer() {
+  if (!playing() || !typing) return;
+  if (!bare(S.typed)) return $("type").focus();
+  if (bare(S.typed) === target()) { S.slots = target().split("").map((c, i, t) => sameTile(c, i, t)); finish("right"); }
+  else { S.miss = true; Sound.fx("bad"); $("type").select(); }
+  render();
+}
+// Ô chữ cho chữ cái thứ i của đáp án, để hiện đủ đáp án trên hàng ô
+const sameTile = (c, i, t) => S.tiles.map((x, k) => x === c ? k : -1).filter(k => k >= 0)[t.slice(0, i).filter(x => x === c).length];
+function setMode(on) {
+  typing = on; save("dhbc-typing", on); Sound.unlock(); Sound.fx("tap"); drawModes();
+  if (S.home || !playing()) return;
+  S.slots = S.slots.map((v, i) => S.locked.includes(i) ? v : null); S.typed = ""; S.miss = false;
+  render(); focusType();
+}
+// Chỉ tự đưa con trỏ vào ô gõ khi dùng chuột, để bàn phím điện thoại không bật lên che tranh
+function focusType() { if (typing && playing() && matchMedia("(pointer:fine)").matches) $("type").focus({ preventScroll: true }); }
+function drawModes() {
+  document.querySelectorAll(".modes").forEach(box => box.replaceChildren(...[["Ghép từng chữ", false], ["Gõ cả câu", true]].map(([name, on]) => {
+    const b = el("button", "chip", { type: "button", textContent: name, onclick: () => setMode(on) }); b.setAttribute("aria-pressed", typing === on); return b;
+  })));
 }
 function skip() { if (playing()) { finish("skip"); render(); } }
 function next() {
@@ -159,9 +185,12 @@ function render() {
   }));
   $("slots").className = S.done === "right" ? "right" : full && !S.done ? "wrong" : "";
   $("slots").hidden = !!S.done && S.done !== "right";
-  $("msg").textContent = full && !S.done ? "Chưa đúng rồi, thử lại nhé!" : "";
+  $("msg").textContent = (full || S.miss) && !S.done ? "Chưa đúng rồi, thử lại nhé!" : "";
   $("tiles").replaceChildren(...S.tiles.map((ch, i) => el("button", "tile", { textContent: ch, disabled: S.slots.includes(i), onclick: () => place(i) })));
-  $("tiles").hidden = $("tools").hidden = !!S.done;
+  $("tiles").hidden = !!S.done || typing; $("tools").hidden = $("modes").hidden = !!S.done;
+  $("typebox").hidden = !!S.done || !typing; $("typebox").classList.toggle("miss", !!S.miss);
+  $("desk").classList.toggle("typing", typing && !S.done);
+  if ($("type").value !== (S.typed || "")) $("type").value = S.typed || "";
   $("result").hidden = !S.done;
   if (S.done) {
     const [img, say] = { right: ["dung", `Chính xác! +${points()} điểm`], skip: ["khongsao", "Không sao, đáp án là"], time: ["hetgio", "Hết giờ mất rồi! Đáp án là"] }[S.done];
@@ -206,6 +235,8 @@ function confetti(n) {
 
 // ---------- Nút bấm ----------
 $("hint").onclick = hint; $("clear").onclick = clearAll; $("skip").onclick = skip; $("next").onclick = next;
+$("typebox").onsubmit = ev => { ev.preventDefault(); answer(); };
+$("type").oninput = () => { S.typed = $("type").value; if (S.miss) { S.miss = false; render(); } };
 $("again").onclick = () => newRound(S.cat);
 $("quit").onclick = $("other").onclick = goHome;
 
@@ -221,8 +252,9 @@ $("timebox").addEventListener("close", () => { if (playing() && perTime !== time
 
 addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || S.home || $("timebox").open) return;
-  if (ev.key === "Enter" && S.done && S.n < S.order.length) { ev.preventDefault(); next(); }
+  if (ev.key === "Enter" && !ev.repeat && S.done && S.n < S.order.length) { ev.preventDefault(); next(); }
   else if (!playing()) return;
+  else if (typing) { if (ev.key.length === 1 && bare(ev.key)) $("type").focus(); }
   else if (ev.key === "Backspace") {
     for (let i = S.slots.length - 1; i >= 0; i--) if (S.slots[i] !== null && !S.locked.includes(i)) { remove(i); break; }
   } else if (ev.key.length === 1) {
@@ -235,7 +267,7 @@ addEventListener("pointerdown", () => { if (!S.home && musicOn && !Sound.playing
 
 // ---------- Khởi động ----------
 Sound.music(musicOn); Sound.effects(fxOn);
-drawToggles();
+drawToggles(); drawModes();
 document.querySelectorAll(".times").forEach(drawTimes);
 window.claude?.hot?.snapshot(() => S);
 const start = saved => { if (saved?.order) S = saved; render(); };
